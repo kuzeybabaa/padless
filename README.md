@@ -1,0 +1,75 @@
+<p align="center">
+  <img src="src/Padless/Assets/padless.png" width="120" alt="Padless" />
+</p>
+
+<h1 align="center">Padless</h1>
+<p align="center"><b>PS5 oyunlarını klavye ve mouse ile oyna — görüntü kaybı olmadan.</b></p>
+
+<p align="center">
+  <a href="https://github.com/kuzeybabaa/padless/releases/latest"><b>⬇ Padless'ı indir (Setup.exe)</b></a>
+</p>
+
+![Ana sayfa](docs/screenshots/ana-sayfa.png)
+
+## Nasıl çalışır?
+
+```
+PS5 ──HDMI──▶ Monitör (2K + HDR, kayıpsız)  ◀── sen buraya bakarsın
+ ▲
+ └── ağ ── PC: chiaki-ng (Remote Play, arka planda) ◀── Padless (sanal PS4 kontrolcüsü)
+                                                           ▲
+                                                     Klavye + Mouse
+```
+
+Görüntü PS5'ten monitöre **direkt** gelir; Remote Play'in sıkıştırılmış görüntüsü kullanılmaz.
+Padless klavye ve mouse'u sanal bir DualShock 4'e çevirir, Remote Play de bu kontrolcünün tuşlarını PS5'e iletir.
+
+- **Düşük gecikme:** Tuşlar basıldığı an gönderilir. Sanal kontrolcü ~0,1 ms içinde güncellenir. Giriş ayrı, yüksek öncelikli bir thread'de yakalanır.
+- **Mouse → sağ analog:** Hassasiyet, eğri, ölü bölge telafisi ve yumuşatma ayarlanabilir. Canlı tepki grafiği vardır.
+- **Profiller:** Yaya ve araç için ayrı tuş düzenleri var. Oyun içinde **F9** ile geçilir.
+- **Her şey arayüzden ayarlanır:** Tuş atamak için tıklayıp yeni tuşa basman yeterli. Turbo, yürüme ve kısayollar da arayüzde.
+- **Sesli bildirim:** Monitör PS5'teyken açıldı/kapandı bilgisini bip sesiyle verir.
+- **Otomatik güncelleme:** Yeni sürüm çıkınca uygulama içinden tek tıkla kurulur.
+
+## Kurulum
+
+1. [Releases](https://github.com/kuzeybabaa/padless/releases/latest) sayfasından **Padless-Setup-x.y.z.exe**'yi indir ve çalıştır.
+   Kurulum, gerekiyorsa sanal kontrolcü sürücüsünü (ViGEmBus) de kurar.
+2. PS5'te: **Ayarlar → Sistem → Uzaktan Oynatma → Etkinleştir**. Mümkünse PS5'i kabloyla bağla.
+3. [chiaki-ng](https://github.com/streetpea/chiaki-ng/releases/latest)'yi kur, PSN ile giriş yapıp PS5'i kaydet.
+   Ayarlarından çözünürlüğü en düşüğe çek.
+
+## Kullanım
+
+1. Padless'ı aç, ardından chiaki-ng ile PS5'e bağlan.
+2. **F8** → yükselen iki bip duyarsın, klavye ve mouse artık PS5'e gidiyor.
+3. Monitörün girişini PS5'e (HDMI) çevir ve oyna.
+4. Bitince **F8** → klavye ve mouse PC'ye döner.
+
+Ayrıntılar uygulamadaki **Nasıl Kullanılır** sayfasında.
+
+| Tuşlar | Mouse |
+|---|---|
+| ![Tuşlar](docs/screenshots/tuslar.png) | ![Mouse](docs/screenshots/mouse.png) |
+
+## Geliştirme
+
+```powershell
+dotnet test tests/Padless.Tests
+dotnet run --project src/Padless
+```
+
+Yeni sürüm yayınlamak için `release-notes/vX.Y.Z.md` dosyasını yaz, etiketi gönder:
+
+```powershell
+git tag v1.0.1; git push origin v1.0.1
+```
+
+GitHub Actions testleri çalıştırır, `Padless-Setup-X.Y.Z.exe`'yi derler ve Release'e yükler.
+Kurulu uygulamalar bu güncellemeyi kendileri bulur.
+
+## Uyarı
+
+Padless; Sony, PlayStation veya Rockstar Games ile bağlantılı değildir.
+Çevrimiçi modlarda üçüncü parti giriş araçları oyunun kurallarına aykırı sayılabilir; risk kullanıcıya aittir.
+Lisans: MIT. Üçüncü parti bileşenler için bkz. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

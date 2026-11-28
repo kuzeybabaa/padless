@@ -1,0 +1,116 @@
+<UserControl x:Class="Padless.Views.HelpView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+    <UserControl.Resources>
+        <Style x:Key="StepNum" TargetType="Border">
+            <Setter Property="Width" Value="34" />
+            <Setter Property="Height" Value="34" />
+            <Setter Property="CornerRadius" Value="17" />
+            <Setter Property="Background" Value="{StaticResource PadGradient}" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+        </Style>
+        <Style x:Key="StepNumText" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="Body" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="FontSize" Value="13.5" />
+            <Setter Property="LineHeight" Value="21" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        </Style>
+    </UserControl.Resources>
+    <StackPanel>
+        <TextBlock Text="Nasıl kullanılır" Style="{StaticResource PageTitle}" />
+        <TextBlock Style="{StaticResource PageSubtitle}"
+                   Text="Görüntü PS5'ten monitöre HDMI ile direkt gelir (2K + HDR, kayıpsız). Padless sadece klavye ve mouse'u sanal bir PS4 kontrolcüsüne çevirir; Remote Play bu kontrolcünün tuşlarını PS5'e iletir." />
+
+        <Border Style="{StaticResource Panel}">
+            <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="50" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                <Border Style="{StaticResource StepNum}"><TextBlock Text="1" Style="{StaticResource StepNumText}" /></Border>
+                <StackPanel Grid.Column="1">
+                    <TextBlock Text="PS5'i hazırla (bir kere)" Style="{StaticResource SectionTitle}" />
+                    <TextBlock Style="{StaticResource Body}">
+                        • Ayarlar → Sistem → Uzaktan Oynatma → <Bold>Uzaktan Oynatmayı Etkinleştir</Bold>.<LineBreak />
+                        • Ayarlar → Ekran ve Video → Video Çıkışı: <Bold>1440p</Bold> ve <Bold>HDR açık</Bold>.<LineBreak />
+                        • En düşük gecikme için <Bold>PS5'i ethernet kablosuyla</Bold> modeme bağla.
+                    </TextBlock>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Border Style="{StaticResource Panel}">
+            <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="50" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                <Border Style="{StaticResource StepNum}"><TextBlock Text="2" Style="{StaticResource StepNumText}" /></Border>
+                <StackPanel Grid.Column="1">
+                    <TextBlock Text="chiaki-ng kur ve PS5'e bağla (bir kere)" Style="{StaticResource SectionTitle}" />
+                    <TextBlock Style="{StaticResource Body}">
+                        chiaki-ng ücretsiz bir Remote Play programıdır. Kurduktan sonra PSN hesabınla giriş yap,
+                        PS5'te <Bold>Uzaktan Oynatma → Cihaz Bağla</Bold> ekranındaki kodu gir.<LineBreak />
+                        Görüntüsünü izlemeyeceğin için ayarlarından çözünürlüğü <Bold>en düşüğe</Bold> (360p/540p) çek;
+                        ağ ve PC yorulmaz, tuşlar daha hızlı gider.
+                    </TextBlock>
+                    <ui:Button Content="chiaki-ng indir" Icon="{ui:SymbolIcon ArrowDownload24}" Margin="0,10,0,0"
+                               Click="Chiaki_Click" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Border Style="{StaticResource Panel}">
+            <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="50" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                <Border Style="{StaticResource StepNum}"><TextBlock Text="3" Style="{StaticResource StepNumText}" /></Border>
+                <StackPanel Grid.Column="1">
+                    <TextBlock Text="Her oynayışta" Style="{StaticResource SectionTitle}" />
+                    <TextBlock Style="{StaticResource Body}">
+                        1. Padless'ı aç (Ana Sayfa'da her şey yeşil olmalı).<LineBreak />
+                        2. chiaki-ng'yi aç ve PS5'e bağlan.<LineBreak />
+                        3. <Bold>F8</Bold>'e bas → yükselen iki bip = açıldı. Padless Remote Play penceresini kendisi öne getirir.<LineBreak />
+                        4. Monitörün girişini <Bold>PS5 (HDMI)</Bold>'e çevir ve oyna.<LineBreak />
+                        5. Bitince yine <Bold>F8</Bold> → alçalan iki bip = klavye/mouse PC'ye döndü.
+                    </TextBlock>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Border Style="{StaticResource Panel}">
+            <StackPanel>
+                <TextBlock Text="Sesler" Style="{StaticResource SectionTitle}" />
+                <TextBlock Style="{StaticResource Body}">
+                    <Bold>Yükselen iki bip</Bold>: açıldı.   <Bold>Alçalan iki bip</Bold>: kapandı.<LineBreak />
+                    <Bold>Üç kalın bip</Bold>: Remote Play penceresi bulunamadı ya da öne gelmedi — chiaki-ng'nin açık olduğundan emin ol.<LineBreak />
+                    <Bold>Kısa bipler</Bold> (F9): geçilen profilin sırası (1 bip = 1. profil, 2 bip = 2. profil...).
+                </TextBlock>
+            </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Panel}">
+            <StackPanel>
+                <TextBlock Text="Sorun giderme" Style="{StaticResource SectionTitle}" />
+                <TextBlock Style="{StaticResource Body}">
+                    • <Bold>Oyunda tuşlar çalışmıyor:</Bold> chiaki-ng'yi Padless'tan SONRA aç ki sanal kontrolcüyü görsün; Ana Sayfa'daki canlı önizlemede tuşların yandığını kontrol et.<LineBreak />
+                    • <Bold>Kamera yavaş/hızlı ya da küçük hareketlere tepki vermiyor:</Bold> Mouse sayfasından hassasiyet ve ölü bölge telafisini ayarla.<LineBreak />
+                    • <Bold>Gecikme hissediliyor:</Bold> PS5'i kabloya bağla, chiaki-ng çözünürlüğünü düşür, Mouse sayfasında yumuşatmayı azalt.<LineBreak />
+                    • <Bold>Tuş düzeni oyunla uyuşmuyor:</Bold> Varsayılan tuşlar GTA V'in PlayStation düzenine göredir; oyunun kontrol menüsüne bakıp Tuşlar sayfasından değiştir.<LineBreak />
+                    • <Bold>Yönetici olarak çalışan pencerelerde</Bold> Padless tuşları yakalayamaz; chiaki-ng'yi normal aç.
+                </TextBlock>
+            </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Panel}">
+            <StackPanel>
+                <TextBlock Text="Bilmen gerekenler" Style="{StaticResource SectionTitle}" />
+                <TextBlock Style="{StaticResource Body}">
+                    Oyun seni normal bir kontrolcü olarak görür; nişan yardımı çalışır. Çevrimiçi modlarda (GTA Online gibi)
+                    üçüncü parti giriş araçları oyunun kurallarına aykırı sayılabilir — kullanırsan risk sana aittir.
+                </TextBlock>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

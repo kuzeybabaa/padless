@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Padless.Core/Padless.Core.csproj" />
+    <Project Path="src/Padless/Padless.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Padless.Tests/Padless.Tests.csproj" />
+  </Folder>
+</Solution>

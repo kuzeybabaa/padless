@@ -1,0 +1,437 @@
+using System.Diagnostics;
+using Padless.Core;
+
+namespace Padless.Engine;
+
+/// <summary>
+/// Klavye/mouse'u yakalar ve sanal kontrolcüye yazar.
+///
+/// Gecikmeyi düşük tutmak için:
+///  * Hook'lar arayüzden bağımsız, yüksek öncelikli kendi thread'inde çalışır
+///    (arayüz meşgulken bile giriş bekletilmez).
+///  * Çıkış thread'i her girişte anında uyandırılır; sabit aralık beklenmez.
+///    Ayrıca mouse yumuşatması ve turbo için ~1 ms aralıkla kendiliğinden döner.
+///  * Çıkış thread'i Windows'un "Games" multimedya önceliğiyle çalışır.
+///  * Kontrolcüye sadece durum değiştiğinde yazılır.
+/// </summary>
+public sealed unsafe class InputEngine : IDisposable
+{
+    private sealed record Snapshot(
+        Dictionary<string, List<KeyBinding>> Binds, MouseSettings Mouse, string ToggleKey, string ProfileKey,
+        string[] Keywords, int TickHz, double WalkScale, bool DisableAccel, bool AutoFocus);
+
+    private readonly AppSettings _settings;
+    private readonly ControllerOutput _output;
+    private readonly Beeper _beeper = new();
+    private readonly MouseAcceleration _accel = new();
+    private volatile Snapshot _snap = null!;
+
+    private readonly object _lock = new();
+    private readonly Dictionary<string, double> _pressed = [];
+    private readonly Dictionary<string, double> _wheelUntil = [];
+    private readonly MouseFilter _mouse = new();
+    private readonly AutoResetEvent _signal = new(false);
+    private volatile bool _active, _capturing, _stop;
+    private long _centerPacked;
+
+    // yalnızca hook thread'inde kullanılır
+    private readonly HashSet<string> _heldHotkeys = [];
+    private readonly HashSet<string> _swallowUp = [];
+
+    private Thread? _hookThread, _outThread;
+    private uint _hookThreadId;
+    private readonly Native.HookProc _kbProc, _msProc;
+    private object _lastState = PadState.Neutral;
+
+    public event Action<bool>? ActiveChanged;
+    public event Action<int>? ProfileCycled;
+    public event Action<string>? KeyCaptured;
+    public event Action<string>? Notice;
+
+    public bool IsActive => _active;
+    public bool IsCapturing => _capturing;
+    public PadState LastState => (PadState)_lastState;
+    public ControllerOutput Output => _output;
+
+    public InputEngine(AppSettings settings, ControllerOutput output)
+    {
+        _settings = settings;
+        _output = output;
+        _kbProc = KbProc;
+        _msProc = MsProc;
+        ApplySettings();
+    }
+
+    private static double Now() => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
+
+    // ------------------------------------------------------------------ yaşam döngüsü
+    public void Start()
+    {
+        var ready = new ManualResetEventSlim();
+        string? error = null;
+        _hookThread = new Thread(() =>
+        {
+            _hookThreadId = Native.GetCurrentThreadId();
+            var hmod = Native.GetModuleHandleW(null);
+            var kb = Native.SetWindowsHookExW(Native.WH_KEYBOARD_LL, _kbProc, hmod, 0);
+            var ms = Native.SetWindowsHookExW(Native.WH_MOUSE_LL, _msProc, hmod, 0);
+            if (kb == 0 || ms == 0) error = "Klavye/mouse yakalanamadı.";
+            ready.Set();
+            while (Native.GetMessageW(out _, 0, 0, 0) > 0) { }
+            if (kb != 0) Native.UnhookWindowsHookEx(kb);
+            if (ms != 0) Native.UnhookWindowsHookEx(ms);
+        }) { IsBackground = true, Priority = ThreadPriority.Highest, Name = "Padless input hooks" };
+        _hookThread.Start();
+        ready.Wait(3000);
+        if (error is not null) Notice?.Invoke(error);
+
+        _outThread = new Thread(OutputLoop)
+            { IsBackground = true, Priority = ThreadPriority.Highest, Name = "Padless controller output" };
+        _outThread.Start();
+    }
+
+    public void Dispose()
+    {
+        SetActive(false, quiet: true);
+        _stop = true;
+        _signal.Set();
+        _outThread?.Join(1000);
+        if (_hookThreadId != 0) Native.PostThreadMessageW(_hookThreadId, Native.WM_QUIT, 0, 0);
+        _hookThread?.Join(1000);
+        _accel.Restore();
+    }
+
+    /// <summary>Arayüzde yapılan değişiklikleri motora uygular (anında, yeniden başlatmadan).</summary>
+    public void ApplySettings()
+    {
+        var s = _settings;
+        var prof = s.CurrentProfile.Clone();
+        _beeper.Enabled = s.Sounds;
+        _snap = new Snapshot(PadMapper.IndexBindings(prof), prof.Mouse, s.ToggleKey, s.ProfileKey,
+            s.RemotePlayWindowKeywords.ToArray(), s.TickHz, s.WalkScale, s.DisableMouseAcceleration,
+            s.AutoFocusRemotePlay);
+        if (_active)
+        {
+            if (s.DisableMouseAcceleration) _accel.Disable();
+            else _accel.Restore();
+        }
+        _signal.Set();
+    }
+
+    // ------------------------------------------------------------------ açma / kapama
+    public void Toggle() => SetActive(!_active);
+
+    public void SetActive(bool on, bool quiet = false)
+    {
+        if (on && !_output.IsConnected)
+        {
+            _beeper.Warn();
+            Notice?.Invoke("Sanal kontrolcü bağlı değil. Önce ViGEmBus sürücüsünü kurun (Ana Sayfa).");
+            return;
+        }
+        lock (_lock)
+        {
+            if (_active == on) return;
+            _active = on;
+            _pressed.Clear();
+            _wheelUntil.Clear();
+            _mouse.Clear();
+        }
+        var snap = _snap;
+        if (on)
+        {
+            if (snap.DisableAccel) _accel.Disable();
+            RefreshCenter();
+        }
+        else
+        {
+            _accel.Restore();
+        }
+        _signal.Set();
+        if (quiet) return;
+
+        ThreadPool.QueueUserWorkItem(state =>
+        {
+            if (on)
+            {
+                if (snap.AutoFocus && !RemotePlayWindow.IsForeground(snap.Keywords, out _))
+                {
+                    var (hwnd, _) = RemotePlayWindow.Find(snap.Keywords);
+                    if (hwnd != 0)
+                    {
+                        RemotePlayWindow.Focus(hwnd);
+                        Thread.Sleep(60);
+                    }
+                }
+                if (RemotePlayWindow.IsForeground(snap.Keywords, out var title))
+                {
+                    _beeper.On();
+                }
+                else
+                {
+                    _beeper.Warn();
+                    Notice?.Invoke(string.IsNullOrEmpty(title)
+                        ? "Remote Play penceresi bulunamadı. chiaki-ng açık mı?"
+                        : $"Öndeki pencere Remote Play değil: \"{title}\". Remote Play penceresine tıklayıp tekrar açın.");
+                }
+            }
+            else
+            {
+                _beeper.Off();
+            }
+            ActiveChanged?.Invoke(on);
+        });
+    }
+
+    public void BeginCapture() => _capturing = true;
+    public void CancelCapture() => _capturing = false;
+
+    private void RefreshCenter()
+    {
+        int cx = Native.GetSystemMetrics(Native.SM_CXSCREEN) / 2;
+        int cy = Native.GetSystemMetrics(Native.SM_CYSCREEN) / 2;
+        Interlocked.Exchange(ref _centerPacked, ((long)cx << 32) | (uint)cy);
+        if (_active) Native.SetCursorPos(cx, cy);
+    }
+
+    private (int X, int Y) Center()
+    {
+        long p = Interlocked.Read(ref _centerPacked);
+        return ((int)(p >> 32), (int)(p & 0xFFFFFFFF));
+    }
+
+    private void CycleProfile()
+    {
+        var s = _settings;
+        if (s.Profiles.Count == 0) return;
+        s.ActiveProfile = (s.ActiveProfile + 1) % s.Profiles.Count;
+        ApplySettings();
+        int idx = s.ActiveProfile;
+        _beeper.Profile(idx);
+        ThreadPool.QueueUserWorkItem(_ => ProfileCycled?.Invoke(idx));
+    }
+
+    // ------------------------------------------------------------------ hook'lar
+    /// <summary>Yakalama ve kısayol tuşları. true dönerse olay yutulur.</summary>
+    private bool HandleCommon(string name, bool down)
+    {
+        if (!down && _swallowUp.Remove(name)) return true;
+
+        if (_capturing && down)
+        {
+            _capturing = false;
+            if (name is not (InputKeys.WheelUp or InputKeys.WheelDown)) _swallowUp.Add(name);
+            ThreadPool.QueueUserWorkItem(_ => KeyCaptured?.Invoke(name));
+            return true;
+        }
+
+        var snap = _snap;
+        if (name != snap.ToggleKey && name != snap.ProfileKey) return false;
+        if (!down)
+        {
+            _heldHotkeys.Remove(name);
+            return true;
+        }
+        if (!_heldHotkeys.Add(name)) return true; // basılı tutma tekrarı
+        if (name == snap.ToggleKey) SetActive(!_active);
+        else CycleProfile();
+        return true;
+    }
+
+    private void SetInput(string name, bool down)
+    {
+        lock (_lock)
+        {
+            if (down) _pressed.TryAdd(name, Now());
+            else _pressed.Remove(name);
+        }
+        _signal.Set();
+    }
+
+    private nint KbProc(int nCode, nint wParam, nint lParam)
+    {
+        try
+        {
+            if (nCode >= 0)
+            {
+                var kb = (Native.KBDLLHOOKSTRUCT*)lParam;
+                if ((kb->flags & Native.LLKHF_INJECTED) == 0)
+                {
+                    bool down = wParam is Native.WM_KEYDOWN or Native.WM_SYSKEYDOWN;
+                    if (InputKeys.NameByVk.TryGetValue((int)kb->vkCode, out var name))
+                    {
+                        if (HandleCommon(name, down)) return 1;
+                        if (_active)
+                        {
+                            SetInput(name, down);
+                            return 1;
+                        }
+                    }
+                    else if (_active || _capturing)
+                    {
+                        return 1; // açıkken hiçbir tuş PC'ye gitmez
+                    }
+                }
+            }
+        }
+        catch
+        {
+            // hook içinde asla istisna fırlatma; Windows hook'u düşürür
+        }
+        return Native.CallNextHookEx(0, nCode, wParam, lParam);
+    }
+
+    private nint MsProc(int nCode, nint wParam, nint lParam)
+    {
+        try
+        {
+            if (nCode >= 0)
+            {
+                var ms = (Native.MSLLHOOKSTRUCT*)lParam;
+                if ((ms->flags & Native.LLMHF_INJECTED) != 0)
+                    return Native.CallNextHookEx(0, nCode, wParam, lParam);
+
+                int msg = (int)wParam;
+                string? button = msg switch
+                {
+                    Native.WM_LBUTTONDOWN or Native.WM_LBUTTONUP => InputKeys.LMB,
+                    Native.WM_RBUTTONDOWN or Native.WM_RBUTTONUP => InputKeys.RMB,
+                    Native.WM_MBUTTONDOWN or Native.WM_MBUTTONUP => InputKeys.MMB,
+                    Native.WM_XBUTTONDOWN or Native.WM_XBUTTONUP =>
+                        ((ms->mouseData >> 16) & 0xFFFF) == 1 ? InputKeys.MB4 : InputKeys.MB5,
+                    _ => null,
+                };
+
+                if (button is not null)
+                {
+                    bool down = msg is Native.WM_LBUTTONDOWN or Native.WM_RBUTTONDOWN or Native.WM_MBUTTONDOWN
+                        or Native.WM_XBUTTONDOWN;
+                    if (HandleCommon(button, down)) return 1;
+                    if (_active)
+                    {
+                        SetInput(button, down);
+                        return 1;
+                    }
+                }
+                else if (msg == Native.WM_MOUSEWHEEL)
+                {
+                    short delta = (short)((ms->mouseData >> 16) & 0xFFFF);
+                    string name = delta > 0 ? InputKeys.WheelUp : InputKeys.WheelDown;
+                    if (HandleCommon(name, true)) return 1;
+                    if (_active)
+                    {
+                        double now = Now();
+                        lock (_lock)
+                        {
+                            _wheelUntil[name] = now + 0.08;
+                            _pressed.TryAdd(name, now);
+                        }
+                        _signal.Set();
+                        return 1;
+                    }
+                }
+                else if (_active && msg == Native.WM_MOUSEMOVE)
+                {
+                    var (cx, cy) = Center();
+                    int dx = ms->pt.X - cx, dy = ms->pt.Y - cy;
+                    if (dx != 0 || dy != 0)
+                    {
+                        lock (_lock) _mouse.Add(Now(), dx, dy);
+                        _signal.Set();
+                    }
+                    return 1; // imleç yerinde kalır
+                }
+                else if (_active)
+                {
+                    return 1;
+                }
+            }
+        }
+        catch
+        {
+            // yok say
+        }
+        return Native.CallNextHookEx(0, nCode, wParam, lParam);
+    }
+
+    // ------------------------------------------------------------------ çıkış
+    private void OutputLoop()
+    {
+        nint av = 0;
+        try
+        {
+            uint idx = 0;
+            av = Native.AvSetMmThreadCharacteristicsW("Games", ref idx);
+        }
+        catch
+        {
+            // avrt yoksa normal öncelikle devam
+        }
+        Native.timeBeginPeriod(1);
+
+        var acts = new HashSet<PadAction>();
+        var expired = new List<string>(4);
+        var last = PadState.Neutral;
+        bool first = true;
+        double nextCenter = 0;
+        try
+        {
+            while (!_stop)
+            {
+                var snap = _snap;
+                bool active = _active;
+                _signal.WaitOne(active ? Math.Max(1, 1000 / Math.Max(1, snap.TickHz)) : 100);
+                if (_stop) break;
+
+                PadState st;
+                if (_active)
+                {
+                    double now = Now();
+                    (double Vx, double Vy) v;
+                    lock (_lock)
+                    {
+                        if (_wheelUntil.Count > 0)
+                        {
+                            expired.Clear();
+                            foreach (var (k, until) in _wheelUntil)
+                                if (now >= until) expired.Add(k);
+                            foreach (var k in expired)
+                            {
+                                _wheelUntil.Remove(k);
+                                _pressed.Remove(k);
+                            }
+                        }
+                        PadMapper.ActiveActions(_pressed, snap.Binds, now, acts);
+                        v = _mouse.Velocity(now, snap.Mouse.SmoothingMs / 1000.0);
+                    }
+                    var stick = PadMapper.StickFromVelocity(v.Vx, v.Vy, snap.Mouse);
+                    st = PadMapper.Compute(acts, stick, snap.WalkScale);
+                    if (now >= nextCenter)
+                    {
+                        RefreshCenter(); // ekran çözünürlüğü değişirse
+                        nextCenter = now + 1.0;
+                    }
+                }
+                else
+                {
+                    st = PadState.Neutral;
+                }
+
+                if (first || st != last)
+                {
+                    _output.Submit(st);
+                    last = st;
+                    first = false;
+                    _lastState = st;
+                }
+            }
+        }
+        finally
+        {
+            _output.Submit(PadState.Neutral);
+            _lastState = PadState.Neutral;
+            Native.timeEndPeriod(1);
+            if (av != 0) Native.AvRevertMmThreadCharacteristics(av);
+        }
+    }
+}

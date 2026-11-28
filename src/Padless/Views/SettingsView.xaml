@@ -1,0 +1,98 @@
+<UserControl x:Class="Padless.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+    <StackPanel x:Name="Form">
+        <TextBlock Text="Ayarlar" Style="{StaticResource PageTitle}" />
+        <TextBlock Style="{StaticResource PageSubtitle}" Text="Tüm değişiklikler anında kaydedilir ve geçerli olur." />
+
+        <Border Style="{StaticResource Panel}">
+            <StackPanel>
+                <TextBlock Text="Kısayol tuşları" Style="{StaticResource SectionTitle}" />
+                <Grid Margin="0,0,0,10">
+                    <StackPanel>
+                        <TextBlock Text="Aç / kapat" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                        <TextBlock Style="{StaticResource Hint}" Text="Klavye ve mouse'u PS5'e verir ya da PC'ye geri alır." />
+                    </StackPanel>
+                    <ui:Button x:Name="ToggleKeyButton" HorizontalAlignment="Right" MinWidth="150" FontWeight="SemiBold"
+                               Icon="{ui:SymbolIcon Keyboard24}" Click="ToggleKey_Click" />
+                </Grid>
+                <Grid>
+                    <StackPanel>
+                        <TextBlock Text="Profil değiştir" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                        <TextBlock Style="{StaticResource Hint}" Text="Yaya ↔ araç gibi profiller arasında geçer." />
+                    </StackPanel>
+                    <ui:Button x:Name="ProfileKeyButton" HorizontalAlignment="Right" MinWidth="150" FontWeight="SemiBold"
+                               Icon="{ui:SymbolIcon Keyboard24}" Click="ProfileKey_Click" />
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Panel}">
+            <StackPanel>
+                <TextBlock Text="Performans" Style="{StaticResource SectionTitle}" />
+                <Grid Margin="0,0,0,14">
+                    <StackPanel>
+                        <TextBlock Text="Kontrolcü güncelleme hızı" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                        <TextBlock Style="{StaticResource Hint}" MaxWidth="520" HorizontalAlignment="Left"
+                                   Text="Tuşlar zaten basıldığı an gönderilir; bu ayar mouse yumuşatma ve turbo içindir. 1000 Hz önerilir." />
+                    </StackPanel>
+                    <ComboBox x:Name="TickBox" HorizontalAlignment="Right" Width="150" SelectionChanged="TickBox_SelectionChanged">
+                        <ComboBoxItem Content="250 Hz" Tag="250" />
+                        <ComboBoxItem Content="500 Hz" Tag="500" />
+                        <ComboBoxItem Content="1000 Hz" Tag="1000" />
+                    </ComboBox>
+                </Grid>
+                <Grid Margin="0,0,0,2">
+                    <TextBlock Text="Yürüme hızı" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                    <TextBlock HorizontalAlignment="Right" FontWeight="SemiBold" Foreground="{StaticResource PadAccent2}"
+                               Text="{Binding Value, ElementName=Walk, StringFormat={}%{0:0}}" />
+                </Grid>
+                <Slider x:Name="Walk" Minimum="10" Maximum="100" SmallChange="5" LargeChange="10" ValueChanged="Walk_ValueChanged" />
+                <TextBlock Style="{StaticResource Hint}" Text="&quot;Yürü&quot; eylemine bağlı tuş (varsayılan Sol Alt) basılıyken sol analog bu orana iner." />
+            </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Panel}">
+            <StackPanel>
+                <TextBlock Text="Davranış" Style="{StaticResource SectionTitle}" />
+                <ui:ToggleSwitch x:Name="AccelSwitch" Margin="0,0,0,4" Content="Açıkken Windows fare ivmesini kapat (önerilir)"
+                                 Click="Switch_Click" />
+                <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,12"
+                           Text="&quot;İşaretçi hassasiyetini artır&quot; nişanı tutarsız yapar. Padless kapatınca ayar eski hâline döner." />
+                <ui:ToggleSwitch x:Name="FocusSwitch" Margin="0,0,0,4" Content="Açarken Remote Play penceresini otomatik öne getir"
+                                 Click="Switch_Click" />
+                <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,12"
+                           Text="Remote Play tuşları sadece penceresi öndeyken alır; bu seçenek onu senin yerine öne getirir." />
+                <ui:ToggleSwitch x:Name="SoundSwitch" Margin="0,0,0,4" Content="Sesli bildirim (bip)" Click="Switch_Click" />
+                <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,12"
+                           Text="Monitör PS5'teyken PC'yi göremezsin; açıldı/kapandı/profil bilgisini sesle verir." />
+                <ui:ToggleSwitch x:Name="StartupSwitch" Margin="0,0,0,12" Content="Windows açılınca Padless'ı başlat (küçültülmüş)"
+                                 Click="Switch_Click" />
+                <ui:ToggleSwitch x:Name="UpdateSwitch" Content="Açılışta güncellemeleri denetle" Click="Switch_Click" />
+            </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Panel}">
+            <StackPanel>
+                <TextBlock Text="Remote Play pencere adları" Style="{StaticResource SectionTitle}" />
+                <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,8"
+                           Text="Padless, başlığında bu kelimelerden biri geçen pencereyi Remote Play sayar. Virgülle ayır." />
+                <ui:TextBox x:Name="KeywordsBox" TextChanged="KeywordsBox_TextChanged" />
+            </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Panel}">
+            <StackPanel>
+                <TextBlock Text="Yedek ve sıfırlama" Style="{StaticResource SectionTitle}" />
+                <WrapPanel>
+                    <ui:Button Content="Ayarları dışa aktar" Icon="{ui:SymbolIcon Save24}" Margin="0,0,8,8" Click="Export_Click" />
+                    <ui:Button Content="Ayarları içe aktar" Icon="{ui:SymbolIcon FolderOpen24}" Margin="0,0,8,8" Click="Import_Click" />
+                    <ui:Button Content="Ayar klasörünü aç" Icon="{ui:SymbolIcon Open24}" Margin="0,0,8,8" Click="OpenFolder_Click" />
+                    <ui:Button Content="Her şeyi sıfırla" Icon="{ui:SymbolIcon ArrowReset24}" Appearance="Danger" Margin="0,0,8,8"
+                               Click="ResetAll_Click" />
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

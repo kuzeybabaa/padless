@@ -1,0 +1,51 @@
+<UserControl x:Class="Padless.Views.UpdateView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+    <StackPanel>
+        <TextBlock Text="Güncelleme" Style="{StaticResource PageTitle}" />
+        <TextBlock Style="{StaticResource PageSubtitle}"
+                   Text="Padless yeni sürümleri GitHub'dan alır. Güncelleye basınca yeni sürüm indirilir, kurulur ve Padless kendiliğinden yeniden açılır; ayarların ve tuşların korunur." />
+
+        <Border Style="{StaticResource Panel}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="Yüklü sürüm" Style="{StaticResource Hint}" />
+                    <TextBlock x:Name="CurrentText" Text="v1.0.0" FontSize="26" FontWeight="Bold"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                    <TextBlock x:Name="StatusText" Margin="0,6,0,0" Style="{StaticResource Hint}" Text="Henüz denetlenmedi." />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <ui:Button x:Name="CheckButton" Content="Denetle" Icon="{ui:SymbolIcon ArrowSync24}" Click="Check_Click" />
+                    <ui:Button x:Name="InstallButton" Content="İndir ve kur" Appearance="Primary" Margin="10,0,0,0"
+                               Icon="{ui:SymbolIcon ArrowDownload24}" Click="Install_Click" Visibility="Collapsed" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <ProgressBar x:Name="Progress" Height="6" Margin="0,0,0,14" Visibility="Collapsed" Maximum="1" />
+
+        <Border x:Name="NotesPanel" Style="{StaticResource Panel}" Visibility="Collapsed">
+            <StackPanel>
+                <TextBlock x:Name="NotesTitle" Text="Yenilikler" Style="{StaticResource SectionTitle}" />
+                <TextBlock x:Name="NotesText" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+            </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Panel}">
+            <StackPanel>
+                <TextBlock Text="Proje sayfası" Style="{StaticResource SectionTitle}" />
+                <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,10"
+                           Text="Tüm sürümler ve kaynak kodu GitHub'da. Kurulum dosyasını oradan da indirebilirsin." />
+                <WrapPanel>
+                    <ui:Button Content="GitHub sayfası" Icon="{ui:SymbolIcon Open24}" Margin="0,0,8,0" Click="Repo_Click" />
+                    <ui:Button Content="Tüm sürümler" Icon="{ui:SymbolIcon Open24}" Click="Releases_Click" />
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>
