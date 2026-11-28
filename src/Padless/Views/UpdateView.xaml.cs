@@ -1,14 +1,13 @@
 using System.Windows;
 using System.Windows.Controls;
 using Padless.Services;
-using MessageBox = System.Windows.MessageBox;
+using Padless.UI;
 
 namespace Padless.Views;
 
 public partial class UpdateView : UserControl
 {
     private static AppState S => AppState.I;
-    private CancellationTokenSource? _cts;
 
     public UpdateView()
     {
@@ -32,31 +31,39 @@ public partial class UpdateView : UserControl
         }
         if (S.UpdateAvailable)
         {
-            StatusText.Text = $"Yeni sürüm hazır: {l.Tag} ({l.AssetSize / 1024.0 / 1024.0:0.0} MB)";
+            StateDot.State = DotState.Busy;
+            StatusText.Text = $"Yeni sürüm hazır: {l.Tag} · {l.AssetSize / 1024.0 / 1024.0:0.0} MB";
             InstallButton.Visibility = Visibility.Visible;
         }
         else
         {
-            StatusText.Text = $"Padless güncel. Son sürüm: {l.Tag}";
+            StateDot.State = DotState.Ok;
+            StatusText.Text = $"Güncelsin · son sürüm {l.Tag}";
             InstallButton.Visibility = Visibility.Collapsed;
         }
-        NotesTitle.Text = string.IsNullOrWhiteSpace(l.Name) ? $"{l.Tag} yenilikleri" : l.Name;
-        NotesText.Text = string.IsNullOrWhiteSpace(l.Notes) ? "Not yok." : l.Notes.Replace("\r", "");
+        NotesTitle.Text = string.IsNullOrWhiteSpace(l.Name) ? l.Tag : l.Name;
+        NotesText.Text = string.IsNullOrWhiteSpace(l.Notes) ? "Not yok." : l.Notes.Replace("\r", "").Replace("**", "");
         NotesPanel.Visibility = Visibility.Visible;
     }
 
     private async void Check_Click(object sender, RoutedEventArgs e)
     {
         CheckButton.IsEnabled = false;
-        StatusText.Text = "Denetleniyor...";
+        StateDot.State = DotState.Busy;
+        StatusText.Text = "Denetleniyor…";
         try
         {
             S.Latest = await Updater.GetLatestAsync();
-            if (S.Latest is null) StatusText.Text = "GitHub'da henüz yayınlanmış bir sürüm yok.";
+            if (S.Latest is null)
+            {
+                StateDot.State = DotState.Idle;
+                StatusText.Text = "GitHub'da henüz yayınlanmış bir sürüm yok.";
+            }
             Show();
         }
         catch (Exception ex)
         {
+            StateDot.State = DotState.Error;
             StatusText.Text = "Denetlenemedi: " + ex.Message;
         }
         finally
@@ -72,21 +79,25 @@ public partial class UpdateView : UserControl
         InstallButton.IsEnabled = CheckButton.IsEnabled = false;
         Progress.Visibility = Visibility.Visible;
         Progress.Value = 0;
-        StatusText.Text = "İndiriliyor...";
-        _cts = new CancellationTokenSource();
+        StateDot.State = DotState.Busy;
+        StatusText.Text = "İndiriliyor…";
         try
         {
-            var path = await Updater.DownloadAsync(l, new Progress<double>(p => Progress.Value = p), _cts.Token);
-            StatusText.Text = "Kuruluyor... Padless birazdan yeniden açılacak.";
+            var path = await Updater.DownloadAsync(l, new Progress<double>(p =>
+            {
+                Progress.Value = p;
+                StatusText.Text = $"İndiriliyor… %{p * 100:0}";
+            }), CancellationToken.None);
+            StatusText.Text = "Kuruluyor — Padless birazdan yeniden açılacak.";
             Updater.LaunchInstaller(path);
             await Task.Delay(500);
             Application.Current.Shutdown();
         }
         catch (Exception ex)
         {
+            StateDot.State = DotState.Error;
             StatusText.Text = "Güncelleme başarısız: " + ex.Message;
-            MessageBox.Show("Güncelleme yapılamadı:\n" + ex.Message +
-                            "\n\nKurulum dosyasını GitHub'dan elle indirebilirsin.", "Padless");
+            Toasts.Show("Güncelleme yapılamadı", "Kurulum dosyasını GitHub'dan elle de indirebilirsin.", ToastKind.Error, 7000);
             Progress.Visibility = Visibility.Collapsed;
             InstallButton.IsEnabled = CheckButton.IsEnabled = true;
         }

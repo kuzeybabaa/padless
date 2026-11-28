@@ -66,34 +66,62 @@ public sealed class MouseAcceleration
 
 public static class RemotePlayWindow
 {
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(nint hwnd, out uint pid);
+
+    private static readonly Dictionary<uint, string> NameCache = [];
+
+    /// <summary>Pencerenin ait olduğu programın adı (ör. "chiaki").</summary>
+    private static string ProcessName(nint hwnd)
+    {
+        GetWindowThreadProcessId(hwnd, out uint pid);
+        lock (NameCache)
+        {
+            if (NameCache.TryGetValue(pid, out var n)) return n;
+            try { n = System.Diagnostics.Process.GetProcessById((int)pid).ProcessName; }
+            catch { n = ""; }
+            if (NameCache.Count > 512) NameCache.Clear();
+            NameCache[pid] = n;
+            return n;
+        }
+    }
+
+    /// <summary>Remote Play penceresi mi? Başlığa değil program adına bakılır
+    /// (başlığında "remote play" geçen başka pencereler yanlışlıkla eşleşmesin).</summary>
+    private static bool Matches(nint hwnd, IReadOnlyList<string> keywords)
+    {
+        var name = ProcessName(hwnd).Replace(" ", "").Replace("-", "");
+        if (name.Length == 0 || name.Equals("Padless", StringComparison.OrdinalIgnoreCase)) return false;
+        foreach (var k in keywords)
+        {
+            var kk = k.Replace(" ", "").Replace("-", "");
+            if (kk.Length > 0 && name.Contains(kk, StringComparison.OrdinalIgnoreCase)) return true;
+        }
+        return false;
+    }
+
     public static (nint Hwnd, string Title) Find(IReadOnlyList<string> keywords)
     {
         nint found = 0;
         string title = "";
         if (keywords.Count == 0) return (0, "");
-        nint self = System.Diagnostics.Process.GetCurrentProcess().MainWindowHandle;
         Native.EnumWindows((h, _) =>
         {
-            if (h == self || !Native.IsWindowVisible(h)) return true;
+            if (!Native.IsWindowVisible(h)) return true;
             var t = Native.WindowTitle(h);
-            if (t.Length == 0 || t.Contains("Padless", StringComparison.OrdinalIgnoreCase)) return true;
-            if (keywords.Any(k => t.Contains(k, StringComparison.OrdinalIgnoreCase)))
-            {
-                found = h;
-                title = t;
-                return false;
-            }
-            return true;
+            if (t.Length == 0 || !Matches(h, keywords)) return true;
+            found = h;
+            title = t;
+            return false;
         }, 0);
         return (found, title);
     }
 
     public static bool IsForeground(IReadOnlyList<string> keywords, out string title)
     {
-        title = Native.WindowTitle(Native.GetForegroundWindow());
-        var t = title;
-        return t.Length > 0 && !t.Contains("Padless", StringComparison.OrdinalIgnoreCase)
-                            && keywords.Any(k => t.Contains(k, StringComparison.OrdinalIgnoreCase));
+        var h = Native.GetForegroundWindow();
+        title = Native.WindowTitle(h);
+        return h != 0 && Matches(h, keywords);
     }
 
     /// <summary>Pencereyi öne getirir. Windows başka uygulamanın odak çalmasını engellediği için

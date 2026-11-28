@@ -5,12 +5,7 @@ using System.Windows.Controls;
 using Microsoft.Win32;
 using Padless.Core;
 using Padless.Services;
-using Wpf.Ui.Controls;
-using MessageBox = System.Windows.MessageBox;
-using MessageBoxButton = System.Windows.MessageBoxButton;
-using MessageBoxResult = System.Windows.MessageBoxResult;
-using MessageBoxImage = System.Windows.MessageBoxImage;
-using TextChangedEventArgs = System.Windows.Controls.TextChangedEventArgs;
+using Padless.UI;
 
 namespace Padless.Views;
 
@@ -18,7 +13,7 @@ public partial class SettingsView : UserControl
 {
     private static AppState S => AppState.I;
     private static AppSettings Set => S.Settings;
-    private bool _loading = true; // InitializeComponent sırasında kaydırıcı kendi min değerini yazmasın
+    private bool _loading = true; // InitializeComponent sırasında kaydırıcılar kendi min değerini yazmasın
 
     public SettingsView()
     {
@@ -31,116 +26,82 @@ public partial class SettingsView : UserControl
         _loading = true;
         ToggleKeyButton.Content = InputKeys.Display(Set.ToggleKey);
         ProfileKeyButton.Content = InputKeys.Display(Set.ProfileKey);
-        TickBox.SelectedIndex = Set.TickHz switch { <= 250 => 0, <= 500 => 1, _ => 2 };
-        Walk.Value = Set.WalkScale * 100;
-        AccelSwitch.IsChecked = Set.DisableMouseAcceleration;
-        FocusSwitch.IsChecked = Set.AutoFocusRemotePlay;
-        SoundSwitch.IsChecked = Set.Sounds;
-        StartupSwitch.IsChecked = Set.StartWithWindows;
-        UpdateSwitch.IsChecked = Set.CheckUpdatesOnStart;
-        KeywordsBox.Text = string.Join(", ", Set.RemotePlayWindowKeywords);
-
-        CarSwitch.IsChecked = Set.AutoVehicle;
-        CarKeyButton.Content = InputKeys.Display(Set.VehicleToggleKey);
-        FootBox.ItemsSource = null;
-        FootBox.ItemsSource = Set.Profiles;
-        FootBox.SelectedIndex = Set.ProfileIndex(Set.OnFootProfileName);
-        CarBox.ItemsSource = null;
-        CarBox.ItemsSource = Set.Profiles;
-        CarBox.SelectedIndex = Set.ProfileIndex(Set.VehicleProfileName);
+        EmergencyKeyButton.Content = InputKeys.Display(Set.EmergencyKey);
         Countdown.Value = Set.CountdownSeconds;
+        CountdownText.Text = $"{Set.CountdownSeconds} sn";
         OverlaySwitch.IsChecked = Set.ShowOverlay;
         RequireSwitch.IsChecked = Set.RequireRemotePlay;
-        EmergencyKeyButton.Content = InputKeys.Display(Set.EmergencyKey);
+        FocusSwitch.IsChecked = Set.AutoFocusRemotePlay;
+        SoundSwitch.IsChecked = Set.Sounds;
+        TickBox.SelectedIndex = Set.TickHz switch { <= 250 => 0, <= 500 => 1, _ => 2 };
+        Walk.Value = Set.WalkScale * 100;
+        WalkText.Text = $"%{Set.WalkScale * 100:0}";
+        AccelSwitch.IsChecked = Set.DisableMouseAcceleration;
         ChiakiPathBox.Text = Set.ChiakiPath;
         Ps5AddressBox.Text = Set.Ps5Address;
+        KeywordsBox.Text = string.Join(", ", Set.RemotePlayWindowKeywords);
+        StartupSwitch.IsChecked = Set.StartWithWindows;
+        UpdateSwitch.IsChecked = Set.CheckUpdatesOnStart;
         _loading = false;
     }
 
-    private void Car_Changed(object sender, RoutedEventArgs e)
-    {
-        if (_loading) return;
-        Set.AutoVehicle = CarSwitch.IsChecked == true;
-        if (FootBox.SelectedItem is Profile f) Set.OnFootProfileName = f.Name;
-        if (CarBox.SelectedItem is Profile c) Set.VehicleProfileName = c.Name;
-        S.Changed();
-        S.NotifyProfilesChanged();
-    }
+    private void Saved() => S.Changed();
 
-    private async void CarKey_Click(object sender, RoutedEventArgs e) =>
-        await CaptureHotkey(CarKeyButton, k => Set.VehicleToggleKey = k, () => Set.ToggleKey, allowMouse: true);
+    // ------------------------------------------------------------------ kısayollar
+    private async void ToggleKey_Click(object sender, RoutedEventArgs e) =>
+        await CaptureHotkey(ToggleKeyButton, k => Set.ToggleKey = k, () => [Set.ProfileKey, Set.EmergencyKey]);
+
+    private async void ProfileKey_Click(object sender, RoutedEventArgs e) =>
+        await CaptureHotkey(ProfileKeyButton, k => Set.ProfileKey = k, () => [Set.ToggleKey, Set.EmergencyKey]);
 
     private async void EmergencyKey_Click(object sender, RoutedEventArgs e) =>
-        await CaptureHotkey(EmergencyKeyButton, k => Set.EmergencyKey = k, () => Set.ToggleKey);
+        await CaptureHotkey(EmergencyKeyButton, k => Set.EmergencyKey = k, () => [Set.ToggleKey]);
 
+    private async Task CaptureHotkey(Button button, Action<string> assign, Func<string[]> others)
+    {
+        button.Content = "Bir tuşa bas…";
+        button.Style = (Style)FindResource("Btn.Primary");
+        Ui.SetIcon(button, Wpf.Ui.Controls.SymbolRegular.Keyboard24);
+        var key = await S.CaptureKeyAsync();
+        button.Style = (Style)FindResource("KeyButton");
+        if (key is not null)
+        {
+            if (others().Contains(key))
+                Toasts.Show("Bu tuş zaten kullanılıyor", "Başka bir kısayola atanmış.", ToastKind.Warning);
+            else if (key is InputKeys.LMB or InputKeys.RMB)
+                Toasts.Show("Sol/sağ tık kısayol olamaz", "Yoksa PC'de tıklayamazsın.", ToastKind.Warning);
+            else
+            {
+                assign(key);
+                S.NotifyProfilesChanged();
+                Toasts.Show("Kısayol kaydedildi", InputKeys.Display(key), ToastKind.Success, 2000);
+            }
+        }
+        Load();
+    }
+
+    // ------------------------------------------------------------------ değerler
     private void Countdown_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (_loading) return;
         Set.CountdownSeconds = (int)Math.Round(Countdown.Value);
-        S.Changed();
-    }
-
-    private void ChiakiPath_TextChanged(object sender, TextChangedEventArgs e)
-    {
-        if (_loading) return;
-        Set.ChiakiPath = ChiakiPathBox.Text.Trim().Trim('"');
-        S.Changed();
-    }
-
-    private void Ps5Address_TextChanged(object sender, TextChangedEventArgs e)
-    {
-        if (_loading) return;
-        Set.Ps5Address = Ps5AddressBox.Text.Trim();
-        S.Changed();
-    }
-
-    private void BrowseChiaki_Click(object sender, RoutedEventArgs e)
-    {
-        var dlg = new OpenFileDialog { Filter = "chiaki-ng|chiaki*.exe|Programlar|*.exe" };
-        if (dlg.ShowDialog() == true) ChiakiPathBox.Text = dlg.FileName;
-    }
-
-    private async void ToggleKey_Click(object sender, RoutedEventArgs e) =>
-        await CaptureHotkey(ToggleKeyButton, k => Set.ToggleKey = k, () => Set.ProfileKey);
-
-    private async void ProfileKey_Click(object sender, RoutedEventArgs e) =>
-        await CaptureHotkey(ProfileKeyButton, k => Set.ProfileKey = k, () => Set.ToggleKey);
-
-    private async Task CaptureHotkey(Wpf.Ui.Controls.Button button, Action<string> assign, Func<string> other,
-        bool allowMouse = false)
-    {
-        button.Content = "Tuşa bas...";
-        button.Appearance = ControlAppearance.Primary;
-        var key = await S.CaptureKeyAsync();
-        button.Appearance = ControlAppearance.Secondary;
-        if (key is not null)
-        {
-            if (key == other())
-                MessageBox.Show("Bu tuş zaten diğer kısayolda kullanılıyor.", "Padless");
-            else if (!allowMouse && key is InputKeys.LMB or InputKeys.RMB)
-                MessageBox.Show("Sol/sağ tık kısayol olamaz, yoksa PC'de tıklayamazsın.", "Padless");
-            else
-            {
-                assign(key);
-                S.Changed();
-                S.NotifyProfilesChanged();
-            }
-        }
-        Load();
+        CountdownText.Text = $"{Set.CountdownSeconds} sn";
+        Saved();
     }
 
     private void TickBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_loading || TickBox.SelectedItem is not ComboBoxItem { Tag: string tag }) return;
         Set.TickHz = int.Parse(tag);
-        S.Changed();
+        Saved();
     }
 
     private void Walk_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (_loading) return;
         Set.WalkScale = Math.Round(Walk.Value) / 100.0;
-        S.Changed();
+        WalkText.Text = $"%{Set.WalkScale * 100:0}";
+        Saved();
     }
 
     private void Switch_Click(object sender, RoutedEventArgs e)
@@ -158,21 +119,47 @@ public partial class SettingsView : UserControl
             Set.StartWithWindows = startup;
             StartupRegistration.Apply(startup);
         }
-        S.Changed();
+        Saved();
+    }
+
+    private void ChiakiPath_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_loading) return;
+        Set.ChiakiPath = ChiakiPathBox.Text.Trim().Trim('"');
+        Saved();
+    }
+
+    private void Ps5Address_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_loading) return;
+        Set.Ps5Address = Ps5AddressBox.Text.Trim();
+        Saved();
     }
 
     private void KeywordsBox_TextChanged(object sender, TextChangedEventArgs e)
     {
         if (_loading) return;
-        Set.RemotePlayWindowKeywords = KeywordsBox.Text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .ToList();
-        S.Changed();
+        Set.RemotePlayWindowKeywords = KeywordsBox.Text
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+        Saved();
     }
 
+    private void BrowseChiaki_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new OpenFileDialog { Filter = "chiaki-ng|chiaki*.exe|Programlar|*.exe" };
+        if (dlg.ShowDialog() == true) ChiakiPathBox.Text = dlg.FileName;
+    }
+
+    private void GoProfiles_Click(object sender, RoutedEventArgs e) =>
+        (Window.GetWindow(this) as MainWindow)?.Navigate("profiles");
+
+    // ------------------------------------------------------------------ yedek
     private void Export_Click(object sender, RoutedEventArgs e)
     {
         var dlg = new SaveFileDialog { FileName = "padless-ayarlar.json", Filter = "Padless ayarları|*.json" };
-        if (dlg.ShowDialog() == true) File.WriteAllText(dlg.FileName, Set.ToJson());
+        if (dlg.ShowDialog() != true) return;
+        File.WriteAllText(dlg.FileName, Set.ToJson());
+        Toasts.Show("Ayarlar dışa aktarıldı", Path.GetFileName(dlg.FileName), ToastKind.Success);
     }
 
     private void Import_Click(object sender, RoutedEventArgs e)
@@ -185,11 +172,11 @@ public partial class SettingsView : UserControl
             StartupRegistration.Apply(Set.StartWithWindows);
             S.NotifyProfilesChanged();
             Load();
-            MessageBox.Show("Ayarlar içe aktarıldı.", "Padless");
+            Toasts.Show("Ayarlar içe aktarıldı", $"{Set.Profiles.Count} profil yüklendi.", ToastKind.Success);
         }
         catch (Exception ex)
         {
-            MessageBox.Show("Dosya okunamadı: " + ex.Message, "Padless");
+            Toasts.Show("Dosya okunamadı", ex.Message, ToastKind.Error);
         }
     }
 
@@ -199,13 +186,14 @@ public partial class SettingsView : UserControl
         Process.Start(new ProcessStartInfo(SettingsStore.Dir) { UseShellExecute = true });
     }
 
-    private void ResetAll_Click(object sender, RoutedEventArgs e)
+    private async void ResetAll_Click(object sender, RoutedEventArgs e)
     {
-        if (MessageBox.Show("Tüm tuşlar, profiller ve ayarlar varsayılana dönsün mü? Bu geri alınamaz.", "Padless",
-                MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        if (!await Modal.ConfirmAsync("Her şey sıfırlansın mı?",
+                "Tüm profiller, tuş atamaları ve ayarlar varsayılana döner. Bu işlem geri alınamaz.", "Sıfırla", danger: true)) return;
         Set.ReplaceWith(new AppSettings());
         StartupRegistration.Apply(false);
         S.NotifyProfilesChanged();
         Load();
+        Toasts.Show("Varsayılanlar yüklendi", null, ToastKind.Success);
     }
 }

@@ -38,13 +38,21 @@ public sealed class KeyBinding
 
 public sealed class Profile
 {
+    public static readonly string[] Covers = ["vice", "vice-night", "aurora", "ember", "steel", "ocean"];
+
     public string Name { get; set; } = "Yeni profil";
+    /// <summary>Profilin ait olduğu oyun (kartlarda gösterilir).</summary>
+    public string Game { get; set; } = "";
+    /// <summary>Kapak görseli teması (bkz. <see cref="Covers"/>).</summary>
+    public string Cover { get; set; } = "";
     public MouseSettings Mouse { get; set; } = new();
     public List<KeyBinding> Bindings { get; set; } = [];
 
     public Profile Clone(string? newName = null) => new()
     {
         Name = newName ?? Name,
+        Game = Game,
+        Cover = Cover,
         Mouse = Mouse.Clone(),
         Bindings = Bindings.Select(b => b.Clone()).ToList(),
     };
@@ -63,7 +71,8 @@ public sealed class AppSettings
     public bool AutoFocusRemotePlay { get; set; } = true;
     public bool CheckUpdatesOnStart { get; set; } = true;
     public bool StartWithWindows { get; set; }
-    public List<string> RemotePlayWindowKeywords { get; set; } = ["chiaki", "remote play"];
+    /// <summary>Remote Play programlarının işlem adları (chiaki.exe, RemotePlay.exe...).</summary>
+    public List<string> RemotePlayWindowKeywords { get; set; } = ["chiaki", "remoteplay"];
     public int ActiveProfile { get; set; }
     public List<Profile> Profiles { get; set; } = DefaultProfiles();
 
@@ -105,6 +114,8 @@ public sealed class AppSettings
     public static Profile DefaultOnFoot() => new()
     {
         Name = "Yaya",
+        Game = "GTA 6",
+        Cover = "vice",
         Mouse = new MouseSettings(),
         Bindings =
         [
@@ -135,6 +146,7 @@ public sealed class AppSettings
     public static Profile DefaultVehicle()
     {
         var p = DefaultOnFoot().Clone("Araç");
+        p.Cover = "vice-night";
         p.Mouse.Sensitivity = 0.3;
         p.Bindings.RemoveAll(b => b.Key is "W" or "S" or "SPACE" or "LSHIFT" or InputKeys.LMB or InputKeys.RMB);
         p.Bindings.InsertRange(0,
@@ -208,12 +220,19 @@ public sealed class AppSettings
         CountdownSeconds = Math.Clamp(CountdownSeconds, 0, 10);
         WalkScale = Math.Clamp(WalkScale, 0.1, 1.0);
         RemotePlayWindowKeywords = (RemotePlayWindowKeywords ?? []).Where(k => !string.IsNullOrWhiteSpace(k))
-            .Select(k => k.Trim()).ToList();
+            .Select(k => k.Trim().Equals("remote play", StringComparison.OrdinalIgnoreCase) ? "remoteplay" : k.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (RemotePlayWindowKeywords.Count == 0) RemotePlayWindowKeywords = ["chiaki", "remoteplay"];
         Profiles ??= [];
         if (Profiles.Count == 0) Profiles = DefaultProfiles();
         foreach (var p in Profiles)
         {
             p.Mouse ??= new MouseSettings();
+            p.Name = string.IsNullOrWhiteSpace(p.Name) ? "Profil" : p.Name.Trim();
+            p.Game = (p.Game ?? "").Trim();
+            if (p.Game.Length == 0) p.Game = p.Name is "Yaya" or "Araç" ? "GTA 6" : "Genel";
+            if (!Profile.Covers.Contains(p.Cover))
+                p.Cover = p.Name == "Araç" ? "vice-night" : p.Game == "GTA 6" ? "vice" : "aurora";
             p.Bindings = (p.Bindings ?? []).Where(b => b is not null && InputKeys.IsValid(b.Key)
                                                        && Enum.IsDefined(b.Action)).ToList();
             foreach (var b in p.Bindings) b.TurboHz = Math.Clamp(b.TurboHz, 0, 30);

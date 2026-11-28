@@ -11,7 +11,7 @@
     <RootNamespace>Padless</RootNamespace>
     <ApplicationIcon>Assets\padless.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <Product>Padless</Product>
     <Description>Klavye ve mouse ile PS5 oyunları (Remote Play üzerinden)</Description>
     <Authors>kuzeybabaa</Authors>

@@ -38,9 +38,9 @@ public sealed class OverlayWindow : Window
         ResizeMode = ResizeMode.NoResize;
         SizeToContent = SizeToContent.WidthAndHeight;
 
-        _dot = new System.Windows.Shapes.Ellipse { Width = 12, Height = 12, Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
-        _title = new TextBlock { FontSize = 20, FontWeight = FontWeights.Bold, Foreground = Brushes.White };
-        _sub = new TextBlock { FontSize = 13.5, Foreground = new SolidColorBrush(Color.FromArgb(0xDD, 0xFF, 0xFF, 0xFF)), Margin = new Thickness(0, 2, 0, 0) };
+        _dot = new System.Windows.Shapes.Ellipse { Width = 9, Height = 9, Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
+        _title = new TextBlock { FontSize = 15.5, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, FontFamily = new FontFamily("Segoe UI Variable Display, Segoe UI") };
+        _sub = new TextBlock { FontSize = 12.5, Foreground = new SolidColorBrush(Color.FromRgb(0xA1, 0xA1, 0xB0)), Margin = new Thickness(0, 2, 0, 0), FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI") };
         var text = new StackPanel();
         text.Children.Add(_title);
         text.Children.Add(_sub);
@@ -49,12 +49,12 @@ public sealed class OverlayWindow : Window
         row.Children.Add(text);
         _pill = new Border
         {
-            CornerRadius = new CornerRadius(16),
-            Padding = new Thickness(22, 12, 26, 12),
+            CornerRadius = new CornerRadius(14),
+            Padding = new Thickness(18, 11, 22, 11),
             Margin = new Thickness(20),
-            Background = new SolidColorBrush(Color.FromArgb(0xE6, 0x16, 0x14, 0x24)),
-            BorderBrush = new SolidColorBrush(Color.FromArgb(0x66, 0x7C, 0x5C, 0xFF)),
-            BorderThickness = new Thickness(1.5),
+            Background = new SolidColorBrush(Color.FromArgb(0xF0, 0x12, 0x12, 0x17)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(0x2F, 0x2F, 0x3B)),
+            BorderThickness = new Thickness(1),
             Child = row,
             Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 18, ShadowDepth = 2, Opacity = 0.5 },
         };
@@ -117,8 +117,8 @@ public sealed class OverlayWindow : Window
         BeginAnimation(OpacityProperty, a);
     }
 
-    public static readonly Color Green = Color.FromRgb(0x2E, 0xE5, 0x9D);
-    public static readonly Color Red = Color.FromRgb(0xFF, 0x5C, 0x7A);
-    public static readonly Color Purple = Color.FromRgb(0x7C, 0x5C, 0xFF);
-    public static readonly Color Amber = Color.FromRgb(0xFF, 0xB8, 0x4D);
+    public static readonly Color Green = Color.FromRgb(0x3D, 0xD6, 0x8C);
+    public static readonly Color Red = Color.FromRgb(0xF2, 0x6D, 0x6D);
+    public static readonly Color Purple = Color.FromRgb(0x9B, 0x8F, 0xFF);
+    public static readonly Color Amber = Color.FromRgb(0xF2, 0xB5, 0x44);
 }

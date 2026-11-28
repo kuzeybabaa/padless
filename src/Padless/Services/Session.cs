@@ -109,6 +109,30 @@ public sealed class Session : INotifyPropertyChanged
         Notify();
     }
 
+    /// <summary>PS5'e son ölçülen ping (ms); yanıt yoksa null.</summary>
+    public long? PingMs { get; private set; }
+
+    public async Task PingAsync()
+    {
+        long? result = null;
+        if (Ps5Host is { } host)
+        {
+            try
+            {
+                using var ping = new System.Net.NetworkInformation.Ping();
+                var r = await ping.SendPingAsync(host, 800);
+                if (r.Status == System.Net.NetworkInformation.IPStatus.Success) result = r.RoundtripTime;
+            }
+            catch
+            {
+                // ağ yok
+            }
+        }
+        if (result == PingMs) return;
+        PingMs = result;
+        Notify();
+    }
+
     public bool AllReady =>
         DriverState == StepState.Ok && ChiakiState == StepState.Ok && Ps5RegisteredState == StepState.Ok;
 
@@ -268,8 +292,8 @@ public sealed class Session : INotifyPropertyChanged
         var set = _s.Settings;
         var p = set.CurrentProfile.Name;
         bool vehicle = string.Equals(p, set.VehicleProfileName, StringComparison.OrdinalIgnoreCase);
-        Overlay()?.ShowMessage($"PADLESS AÇIK · {(vehicle ? "🚗 " : "🚶 ")}{p}",
-            $"{set.ToggleKey} = PC'ye dön   ·   {InputKeys.Display(set.EmergencyKey)} tuşunu 2 sn basılı tut = acil çıkış",
+        Overlay()?.ShowMessage($"Padless açık · {p}",
+            $"{set.ToggleKey} PC'ye döner  ·  {InputKeys.Display(set.EmergencyKey)} tuşunu 2 sn basılı tut: acil çıkış",
             OverlayWindow.Green);
     }
 

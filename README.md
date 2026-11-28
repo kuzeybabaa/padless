@@ -28,7 +28,8 @@ Padless klavye ve mouse'u sanal bir DualShock 4'e çevirir, Remote Play de bu ko
 - **Mouse → sağ analog:** Hassasiyet, eğri, ölü bölge telafisi ve yumuşatma ayarlanabilir. Canlı tepki grafiği vardır.
 - **Otomatik araç algılama:** Araca binip inince yaya ve araç profilleri arasında kendisi geçer. Elle değiştirmek için **F9**.
 - **Tek tuşla oyna:** chiaki-ng'yi açar, PS5'e bağlanır, geri sayar. chiaki-ng kapanırsa kendiliğinden durur.
-- **Her şey arayüzden ayarlanır:** Tuş atamak için tıklayıp yeni tuşa basman yeterli. Turbo, yürüme ve kısayollar da arayüzde.
+- **Görsel tuş atama:** Mekanik klavye ve mouse çizimi üzerinde tıklayarak ya da gerçek klavyende basarak atarsın; tuş yazıları kendi klavye düzeninden gelir.
+- **Profiller:** Kapak görselli oyun profilleri; GTA 6 için hazır yaya ve araç düzenleri.
 - **Sesli bildirim:** Monitör PS5'teyken açıldı/kapandı bilgisini bip sesiyle verir.
 - **Otomatik güncelleme:** Yeni sürüm çıkınca uygulama içinden tek tıkla kurulur.
 
@@ -51,9 +52,11 @@ Padless açıkken PC ekranının üstünde bir durum şeridi görünür:
 
 ![Durum şeridi](docs/screenshots/overlay.png)
 
-| Tuşlar | Mouse |
+| Tuş Atama | Profiller |
 |---|---|
-| ![Tuşlar](docs/screenshots/tuslar.png) | ![Mouse](docs/screenshots/mouse.png) |
+| ![Tuş Atama](docs/screenshots/tuslar.png) | ![Profiller](docs/screenshots/profiller.png) |
+| **Mouse** | **Ayarlar** |
+| ![Mouse](docs/screenshots/mouse.png) | ![Ayarlar](docs/screenshots/ayarlar.png) |
 
 ## Geliştirme
 

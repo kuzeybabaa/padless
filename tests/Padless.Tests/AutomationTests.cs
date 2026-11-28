@@ -99,3 +99,32 @@ public class Ps5ProtocolTests
     [Fact]
     public void Ignores_garbage() => Assert.Null(Ps5Protocol.ParseResponse("hello", "1.2.3.4"));
 }
+
+public class ProfileMetaTests
+{
+    [Fact]
+    public void Old_settings_get_game_and_cover()
+    {
+        var s = AppSettings.FromJson("""{ "Profiles": [ { "Name": "Yaya" }, { "Name": "Araç" }, { "Name": "Benim" } ] }""");
+        Assert.Equal("GTA 6", s.Profiles[0].Game);
+        Assert.Equal("vice", s.Profiles[0].Cover);
+        Assert.Equal("vice-night", s.Profiles[1].Cover);
+        Assert.Equal("Genel", s.Profiles[2].Game);
+        Assert.Contains(s.Profiles[2].Cover, Profile.Covers);
+    }
+
+    [Fact]
+    public void Clone_keeps_meta()
+    {
+        var p = AppSettings.DefaultVehicle().Clone("x");
+        Assert.Equal("GTA 6", p.Game);
+        Assert.Equal("vice-night", p.Cover);
+    }
+}
+
+public class KeywordMigrationTests
+{
+    [Fact]
+    public void Old_title_keyword_becomes_process_name() =>
+        Assert.Equal(["chiaki", "remoteplay"], AppSettings.FromJson("""{ "RemotePlayWindowKeywords": ["chiaki", "remote play"] }""").RemotePlayWindowKeywords);
+}

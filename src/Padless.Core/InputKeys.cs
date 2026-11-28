@@ -27,7 +27,7 @@ public static class InputKeys
                      ("PAGEUP", 0x21), ("PAGEDOWN", 0x22), ("NUM*", 0x6A), ("NUM+", 0x6B), ("NUM-", 0x6D),
                      ("NUM.", 0x6E), ("NUM/", 0x6F), ("OEM1", 0xBA), ("OEM_PLUS", 0xBB), ("OEM_COMMA", 0xBC),
                      ("OEM_MINUS", 0xBD), ("OEM_PERIOD", 0xBE), ("OEM2", 0xBF), ("OEM3", 0xC0),
-                     ("OEM4", 0xDB), ("OEM5", 0xDC), ("OEM6", 0xDD), ("OEM7", 0xDE), ("OEM102", 0xE2),
+                     ("OEM4", 0xDB), ("OEM5", 0xDC), ("OEM6", 0xDD), ("OEM7", 0xDE), ("OEM8", 0xDF), ("OEM102", 0xE2),
                  })
             d[k] = v;
         VkByName = d;

@@ -106,6 +106,29 @@ internal static partial class Native
     [DllImport("avrt.dll")]
     public static extern bool AvRevertMmThreadCharacteristics(nint handle);
 
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RAWINPUTDEVICELIST { public nint hDevice; public uint dwType; }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern uint GetRawInputDeviceList([Out] RAWINPUTDEVICELIST[]? list, ref uint count, uint size);
+
+    /// <summary>Bağlı klavye ve mouse sayısı (Raw Input aygıt listesi).</summary>
+    public static (int Keyboards, int Mice) CountInputDevices()
+    {
+        uint count = 0;
+        uint size = (uint)Marshal.SizeOf<RAWINPUTDEVICELIST>();
+        if (GetRawInputDeviceList(null, ref count, size) != 0 || count == 0) return (0, 0);
+        var list = new RAWINPUTDEVICELIST[count];
+        if (GetRawInputDeviceList(list, ref count, size) == unchecked((uint)-1)) return (0, 0);
+        int kb = 0, ms = 0;
+        foreach (var d in list.Take((int)count))
+        {
+            if (d.dwType == 1) kb++;
+            else if (d.dwType == 0) ms++;
+        }
+        return (kb, ms);
+    }
+
     public static string WindowTitle(nint hwnd)
     {
         var sb = new StringBuilder(512);

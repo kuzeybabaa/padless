@@ -1,11 +1,10 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
-using System.Windows.Media;
-using System.Windows.Shapes;
 using System.Windows.Threading;
 using Padless.Core;
+using Padless.Engine;
 using Padless.Services;
+using Padless.UI;
 using Wpf.Ui.Controls;
 
 namespace Padless.Views;
@@ -15,121 +14,194 @@ public partial class HomeView : UserControl
     private static AppState S => AppState.I;
     private static Session P => S.Play;
     private readonly DispatcherTimer _fast = new() { Interval = TimeSpan.FromMilliseconds(33) };
-    private readonly DispatcherTimer _slow = new() { Interval = TimeSpan.FromSeconds(10) };
+    private readonly DispatcherTimer _metrics = new() { Interval = TimeSpan.FromMilliseconds(500) };
+    private readonly DispatcherTimer _scan = new() { Interval = TimeSpan.FromSeconds(10) };
     private bool _updating;
+    private long _lastMoves;
+    private DateTime _lastMoveSample = DateTime.Now;
+    private double _mouseHz;
+    private DateTime _mouseHzAt = DateTime.MinValue;
 
     public HomeView()
     {
         InitializeComponent();
-        NoticeBar.IsOpen = false;
         _fast.Tick += (_, _) => Preview.Update(S.Engine.LastState);
-        _slow.Tick += async (_, _) =>
+        _metrics.Tick += async (_, _) =>
+        {
+            UpdateMetrics();
+            await P.PingAsync();
+        };
+        _scan.Tick += async (_, _) =>
         {
             if (!S.IsActive && !P.IsBusy) await P.RefreshAsync();
         };
         Loaded += async (_, _) =>
         {
             _fast.Start();
-            _slow.Start();
+            _metrics.Start();
+            _scan.Start();
             RefreshAll();
             await P.RefreshAsync();
+            await P.PingAsync();
         };
         Unloaded += (_, _) =>
         {
             _fast.Stop();
-            _slow.Stop();
+            _metrics.Stop();
+            _scan.Stop();
         };
         S.PropertyChanged += (_, _) => RefreshAll();
         P.PropertyChanged += (_, _) => RefreshAll();
         S.ProfilesChanged += RefreshAll;
-        S.Notice += msg =>
-        {
-            NoticeBar.Message = msg;
-            NoticeBar.IsOpen = true;
-        };
     }
-
-    private Brush R(string key) => (Brush)FindResource(key);
-
-    private Brush StateBrush(StepState s) => s switch
-    {
-        StepState.Ok => R("PadOn"),
-        StepState.Missing => R("PadOff"),
-        StepState.Working => new SolidColorBrush(Color.FromRgb(0xFF, 0xB8, 0x4D)),
-        _ => R("PadMuted"),
-    };
 
     private void RefreshAll()
     {
-        bool on = S.IsActive;
+        bool on = S.IsActive, busy = P.IsBusy;
         var set = S.Settings;
+        var prof = set.CurrentProfile;
 
-        // durum kartı
-        StatusText.Text = on ? "AÇIK" : P.IsBusy ? "HAZIRLANIYOR" : "KAPALI";
-        StatusDot.Fill = on ? R("PadOn") : P.IsBusy ? new SolidColorBrush(Color.FromRgb(0xFF, 0xB8, 0x4D)) : R("PadOff");
-        StatusHint.Text = on
-            ? $"Klavye ve mouse şu an PS5'e gidiyor. PC'ye dönmek için {set.ToggleKey}'e bas " +
-              $"(acil durumda {InputKeys.Display(set.EmergencyKey)} tuşunu 2 saniye basılı tut)."
-            : P.IsBusy
-                ? P.Busy
-                : "OYNA'ya bas: Padless PS5'e bağlanır, 3 saniye geri sayar ve klavye/mouse'u PS5'e verir. " +
-                  $"Oyundayken {set.ToggleKey} ile PC'ye dönersin.";
-        PlayButton.Content = on ? "DURDUR" : P.IsBusy ? "..." : "OYNA";
-        PlayButton.Icon = new SymbolIcon(on ? SymbolRegular.Stop24 : SymbolRegular.Play24);
-        PlayButton.IsEnabled = !P.IsBusy || on;
-        CancelButton.Visibility = P.IsBusy ? Visibility.Visible : Visibility.Collapsed;
-        ProfileKeyHint.Text = $"({set.ProfileKey} ile değiştir)";
+        // ---- oturum
+        bool ready = P.DriverState == StepState.Ok && P.ChiakiState == StepState.Ok && P.Ps5RegisteredState == StepState.Ok;
+        HeroDot.State = on ? DotState.Ok : busy ? DotState.Busy : ready ? DotState.Idle : DotState.Warn;
+        HeroOverline.Text = on ? "OTURUM AÇIK" : busy ? "HAZIRLANIYOR" : "OTURUM";
+        HeroTitle.Text = on ? "Oyundasın" : busy ? "Bağlanıyor…" : ready ? "Oyuna hazır" : "Kurulum gerekli";
+        HeroText.Text = on
+            ? $"Klavye ve mouse PS5'e gidiyor. {set.ToggleKey} ile PC'ye dönersin; acil durumda {InputKeys.Display(set.EmergencyKey)} tuşunu 2 saniye basılı tut."
+            : busy
+                ? "chiaki-ng açılıyor ve PS5'e bağlanılıyor. Geri sayım bitince klavye ve mouse PS5'e geçer."
+                : ready
+                    ? $"Oyna'ya bas: Padless PS5'e bağlanır, {set.CountdownSeconds} saniye geri sayar ve kontrolü devreder. Monitörünü bu sırada PS5 girişine al."
+                    : "Aşağıdaki kartlarda eksik olan adımı tamamla; her biri tek tıkla çözülür.";
+        PlayButton.Content = on || busy ? "Durdur" : "Oyna";
+        Ui.SetIcon(PlayButton, on || busy ? SymbolRegular.Stop24 : SymbolRegular.Play24);
+        PlayButton.Style = (Style)FindResource(on || busy ? "Btn.HeroStop" : "Btn.Hero");
+        CancelButton.Visibility = Visibility.Collapsed;
+        BusyRow.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+        BusyText.Text = P.Busy;
 
+        HeroCover.Preset = prof.Cover;
+        HeroGame.Text = prof.Game.ToUpperInvariant();
+        HeroProfile.Text = prof.Name;
         _updating = true;
         ProfileBox.ItemsSource = null;
         ProfileBox.ItemsSource = set.Profiles;
         ProfileBox.SelectedIndex = set.ActiveProfile;
         _updating = false;
+        ProfileHint.Text = $"{set.ProfileKey} ile değiştir" + (set.AutoVehicle ? $" · {InputKeys.Display(set.VehicleToggleKey)} ile araca binince otomatik" : "");
 
-        // hazırlık
-        var driverOk = S.Output.IsConnected;
-        DriverDot.Fill = StateBrush(driverOk ? StepState.Ok : StepState.Missing);
-        DriverText.Text = S.Output.Status;
-        DriverActions.Visibility = driverOk ? Visibility.Collapsed : Visibility.Visible;
+        // ---- PS5
+        (Ps5Dot.State, Ps5Value.Text) = P.Ps5NetworkState switch
+        {
+            StepState.Ok => (DotState.Ok, "Açık"),
+            StepState.Working => (DotState.Busy, "Aranıyor"),
+            StepState.Missing when P.Ps5Host is not null && !P.Ps5Awake && P.Ps5NetworkText.StartsWith("Uyku") => (DotState.Warn, "Uykuda"),
+            StepState.Missing => (DotState.Error, "Bulunamadı"),
+            _ => (DotState.Idle, "—"),
+        };
+        Ps5Detail.Text = P.Ps5Host is { } h ? $"{P.Ps5Nickname ?? "PS5"} · {h}" : "Aynı ağda ve açık olmalı";
+        Ps5Detail.ToolTip = P.Ps5NetworkText;
+        Ps5Action.Visibility = P.Ps5NetworkState == StepState.Ok ? Visibility.Collapsed : Visibility.Visible;
 
-        ChiakiDot.Fill = StateBrush(P.ChiakiState);
-        ChiakiText.Text = P.ChiakiState == StepState.Ok
-            ? "Kurulu. OYNA'ya basınca otomatik açılır ve PS5'e bağlanır."
-            : P.ChiakiState == StepState.Missing ? "Kurulu değil — \"Otomatik kur\"a bas." : P.ChiakiText;
-        ChiakiInstall.Visibility = P.ChiakiState == StepState.Ok ? Visibility.Collapsed : Visibility.Visible;
+        // ---- Remote Play
+        bool rpOpen = RemotePlayWindow.Find(set.RemotePlayWindowKeywords).Hwnd != 0;
+        if (P.ChiakiState == StepState.Missing)
+        {
+            RpDot.State = DotState.Error;
+            RpValue.Text = "Kurulu değil";
+            RpDetail.Text = "chiaki-ng gerekli";
+        }
+        else if (P.Ps5RegisteredState == StepState.Missing)
+        {
+            RpDot.State = DotState.Warn;
+            RpValue.Text = "Kayıt yok";
+            RpDetail.Text = "PS5'i chiaki-ng'de bir kez kaydet";
+        }
+        else
+        {
+            RpDot.State = rpOpen ? DotState.Ok : P.ChiakiState == StepState.Ok ? DotState.Idle : DotState.Idle;
+            RpValue.Text = rpOpen ? "Bağlı" : "Hazır";
+            RpDetail.Text = rpOpen ? "chiaki-ng penceresi açık" : $"chiaki-ng · kayıtlı: {P.Ps5Nickname}";
+        }
+        ChiakiInstall.Visibility = P.ChiakiState == StepState.Missing ? Visibility.Visible : Visibility.Collapsed;
         ChiakiOpen.Visibility = P.ChiakiState == StepState.Ok ? Visibility.Visible : Visibility.Collapsed;
+        ChiakiOpen.Content = P.Ps5RegisteredState == StepState.Missing ? "PS5'i kaydet" : "chiaki-ng'yi aç";
 
-        RegDot.Fill = StateBrush(P.Ps5RegisteredState);
-        RegText.Text = P.Ps5RegisteredState == StepState.Missing
-            ? "Bir kerelik: chiaki-ng'de PSN ile giriş yap ve PS5'teki \"Cihaz Bağla\" kodunu gir."
-            : P.Ps5RegisteredText;
-        RegButton.Visibility = P.Ps5RegisteredState == StepState.Missing && P.ChiakiState == StepState.Ok
-            ? Visibility.Visible
-            : Visibility.Collapsed;
+        // ---- sürücü
+        DrvValue.Text = S.Output.IsConnected ? "Bağlı" : "Yok";
+        DrvDetail.Text = S.Output.IsConnected ? "ViGEmBus · sanal DS4" : S.Output.Status;
+        DriverActions.Visibility = S.Output.IsConnected ? Visibility.Collapsed : Visibility.Visible;
+        TickValue.Text = $"{set.TickHz} Hz";
 
-        NetDot.Fill = StateBrush(P.Ps5NetworkState);
-        NetText.Text = P.Ps5NetworkText.Length > 0 ? P.Ps5NetworkText : "Kontrol edilmedi";
-
-        CarDot.Fill = StateBrush(set.AutoVehicle ? StepState.Ok : StepState.Unknown);
-        bool profilesOk = set.ProfileIndex(set.OnFootProfileName) >= 0 && set.ProfileIndex(set.VehicleProfileName) >= 0;
-        CarText.Text = !set.AutoVehicle
-            ? "Kapalı. Profili F9 ile elle değiştirirsin."
-            : profilesOk
-                ? $"{InputKeys.Display(set.VehicleToggleKey)} ile araca binince \"{set.VehicleProfileName}\", inince \"{set.OnFootProfileName}\" profiline geçer (sesli)."
-                : "Profil adları bulunamadı — Ayarlar'dan yaya ve araç profillerini seç.";
+        // ---- otomasyon
         _updating = true;
         CarSwitch.IsChecked = set.AutoVehicle;
         _updating = false;
+        CarText.Text = set.AutoVehicle
+            ? $"{InputKeys.Display(set.VehicleToggleKey)} ile binince \"{set.VehicleProfileName}\", inince \"{set.OnFootProfileName}\""
+            : "Kapalı — profil F9 ile elle değişir";
+        SafetyText.Text = $"Acil çıkış: {InputKeys.Display(set.EmergencyKey)} tuşunu 2 sn basılı tut";
 
-        UpdText.Text = S.UpdateAvailable && S.Latest is { } l ? $"⬆ Yeni sürüm var: {l.Tag}" : Updater.CurrentText;
-        UpdText.Foreground = S.UpdateAvailable ? R("PadAccent2") : R("PadMuted");
+        LiveText.Text = on ? "CANLI" : "BEKLEMEDE";
+        LivePill.Background = (System.Windows.Media.Brush)FindResource(on ? "B.SuccessSoft" : "B.Elevated");
+        LiveText.Foreground = (System.Windows.Media.Brush)FindResource(on ? "B.Success" : "B.Text2");
+
+        UpdateMetrics();
+    }
+
+    private void UpdateMetrics()
+    {
+        var e = S.Engine;
+        // gecikme
+        var lat = e.MedianLatencyMs;
+        LatValue.Text = lat is { } l ? $"{l:0.00} ms" : "—";
+        LatDetail.Text = lat is null ? "oyun sırasında ölçülür" : "tuş → kontrolcü (medyan)";
+        PingValue.Text = P.PingMs is { } pm ? $"{pm} ms" : "—";
+        PingDetail.Text = P.PingMs is null ? "PS5 yanıt vermiyor" : "PS5'e ping";
+
+        // cihazlar
+        var (kbs, mice) = Native.CountInputDevices();
+        long now = Environment.TickCount64;
+        bool kbRecent = now - e.LastKeyboardTick < 3000 && e.LastKeyboardTick > 0;
+        KbDot.State = kbs > 0 ? (kbRecent ? DotState.Ok : DotState.Idle) : DotState.Error;
+        KbValue.Text = kbs > 0 ? "Algılandı" : "Yok";
+        KbDetail.Text = kbs > 0 ? $"{kbs} giriş aygıtı · {(kbRecent ? "şu an kullanılıyor" : "hazır")}" : "Klavye bulunamadı";
+
+        // mouse yenileme hızı: hareket olay sayısından
+        var t = DateTime.Now;
+        long moves = e.MouseMoveCount;
+        double dt = (t - _lastMoveSample).TotalSeconds;
+        if (dt > 0.2)
+        {
+            double rate = (moves - _lastMoves) / dt;
+            if (rate > 60 && rate > _mouseHz * 0.6) { _mouseHz = Math.Max(_mouseHz, rate); _mouseHzAt = t; }
+            _lastMoves = moves;
+            _lastMoveSample = t;
+        }
+        bool msRecent = now - e.LastMouseTick < 3000 && e.LastMouseTick > 0;
+        MsDot.State = mice > 0 ? (msRecent ? DotState.Ok : DotState.Idle) : DotState.Error;
+        MsValue.Text = mice == 0 ? "Yok" : _mouseHz > 0 ? $"~{Nearest(_mouseHz)} Hz" : "Algılandı";
+        MsDetail.Text = mice == 0 ? "Mouse bulunamadı"
+            : _mouseHz > 0 ? $"{mice} aygıt · ölçülen yenileme hızı" : $"{mice} aygıt · Hz için mouse'u hızlıca oynat";
+    }
+
+    /// <summary>Ölçülen hızı yaygın yenileme hızlarına yuvarlar (125/250/500/1000/2000/4000/8000).</summary>
+    private static int Nearest(double hz)
+    {
+        int[] rates = [125, 250, 500, 1000, 2000, 4000, 8000];
+        return rates.OrderBy(r => Math.Abs(Math.Log(r / hz))).First();
     }
 
     private void Play_Click(object sender, RoutedEventArgs e) => S.Toggle();
-
     private void Cancel_Click(object sender, RoutedEventArgs e) => P.CancelPlay();
+    private async void Refresh_Click(object sender, RoutedEventArgs e)
+    {
+        await P.RefreshAsync();
+        await P.PingAsync();
+    }
 
-    private async void Refresh_Click(object sender, RoutedEventArgs e) => await P.RefreshAsync();
+    private void EditKeys_Click(object sender, RoutedEventArgs e) => (Window.GetWindow(this) as MainWindow)?.OpenMapping();
+    private void Mouse_Click(object sender, RoutedEventArgs e) => (Window.GetWindow(this) as MainWindow)?.Navigate("mouse");
 
     private void ProfileBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -144,6 +216,7 @@ public partial class HomeView : UserControl
         S.Settings.AutoVehicle = CarSwitch.IsChecked == true;
         S.Changed();
         RefreshAll();
+        Toasts.Show(S.Settings.AutoVehicle ? "Araç algılama açık" : "Araç algılama kapalı", null, ToastKind.Success, 2200);
     }
 
     private void InstallDriver_Click(object sender, RoutedEventArgs e) => S.InstallDriver();
@@ -151,10 +224,9 @@ public partial class HomeView : UserControl
     private async void RetryDriver_Click(object sender, RoutedEventArgs e)
     {
         if (!S.RetryDriver())
-        {
-            NoticeBar.Message = "Sürücü hâlâ bulunamadı. Kurduysan bilgisayarı yeniden başlatıp tekrar dene.";
-            NoticeBar.IsOpen = true;
-        }
+            Toasts.Show("Sürücü hâlâ bulunamadı", "Kurduysan bilgisayarı yeniden başlatıp tekrar dene.", ToastKind.Warning);
+        else
+            Toasts.Show("Sanal kontrolcü bağlandı", null, ToastKind.Success);
         await P.RefreshAsync(false);
     }
 
@@ -162,19 +234,19 @@ public partial class HomeView : UserControl
     {
         ChiakiInstall.IsEnabled = false;
         ChiakiProgress.Visibility = Visibility.Visible;
-        ChiakiText.Text = "İndiriliyor (GitHub, resmi sürüm)...";
+        RpDetail.Text = "İndiriliyor (GitHub, resmî sürüm)…";
         try
         {
             await Chiaki.InstallLatestAsync(new Progress<double>(p =>
             {
                 ChiakiProgress.Value = p;
-                if (p >= 1) ChiakiText.Text = "Kurulum penceresi açıldı — oradan kurulumu tamamla.";
+                if (p >= 1) RpDetail.Text = "Kurulum penceresini tamamla";
             }), CancellationToken.None);
+            Toasts.Show("chiaki-ng kurulumu bitti", "Şimdi PS5'ini bir kez kaydet.", ToastKind.Success);
         }
         catch (Exception ex)
         {
-            NoticeBar.Message = "chiaki-ng indirilemedi: " + ex.Message;
-            NoticeBar.IsOpen = true;
+            Toasts.Show("chiaki-ng indirilemedi", ex.Message, ToastKind.Error);
         }
         finally
         {
@@ -187,9 +259,9 @@ public partial class HomeView : UserControl
     private void ChiakiOpen_Click(object sender, RoutedEventArgs e)
     {
         var exe = Chiaki.FindExe(S.Settings.ChiakiPath);
-        if (exe is not null) Chiaki.StartGui(exe);
+        if (exe is null) return;
+        Chiaki.StartGui(exe);
+        if (P.Ps5RegisteredState == StepState.Missing)
+            Toasts.Show("chiaki-ng açıldı", "PSN ile giriş yap ve PS5'teki \"Cihaz Bağla\" kodunu gir. Bitince burada Yenile'ye bas.", ToastKind.Info, 9000);
     }
-
-    private void Upd_Click(object sender, MouseButtonEventArgs e) =>
-        (Window.GetWindow(this) as MainWindow)?.Navigate(4);
 }

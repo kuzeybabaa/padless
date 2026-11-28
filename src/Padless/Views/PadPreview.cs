@@ -2,32 +2,50 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
 using Padless.Core;
+using Padless.UI;
 
 namespace Padless.Views;
 
-/// <summary>Sanal kontrolcünün o anki durumunu canlı çizer.</summary>
+/// <summary>Sanal kontrolcünün o anki durumunu, kumanda silueti üzerinde canlı çizer.</summary>
 public sealed class PadPreview : FrameworkElement
 {
     private PadState _state = PadState.Neutral;
+    private static readonly Geometry BodyGeo;
 
-    private static readonly Brush Dim = Frozen(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF));
-    private static readonly Brush Ring = Frozen(Color.FromArgb(0x55, 0xFF, 0xFF, 0xFF));
-    private static readonly Brush Lit = Frozen(Color.FromRgb(0x7C, 0x5C, 0xFF));
-    private static readonly Brush Lit2 = Frozen(Color.FromRgb(0x00, 0xC8, 0xFF));
-    private static readonly Brush Text = Frozen(Color.FromRgb(0xE8, 0xE8, 0xF0));
-    private static readonly Pen RingPen = FrozenPen(Ring, 2);
-    private static readonly Typeface Font = new("Segoe UI Semibold");
+    private static readonly Brush BodyFill = Grad("#1E1E26", "#141419");
+    private static readonly Pen BodyPen = P("#2C2C37", 1.2);
+    private static readonly Brush Idle = Ui.B("#262630");
+    private static readonly Brush IdleDeep = Ui.B("#101015");
+    private static readonly Brush Lit = Ui.B("#7B6BFF");
+    private static readonly Brush StickDot = Ui.B("#B3A9FF");
+    private static readonly Brush Label = Ui.B("#A1A1B0");
+    private static readonly Brush LabelLit = Ui.B("#FFFFFF");
+    private static readonly Pen RingPen = P("#34343F", 1.5);
+    private static readonly Pen TrailPen = P("#807B6BFF", 3);
+    private static readonly Typeface Font = new(new FontFamily("Segoe UI Variable Text, Segoe UI"), FontStyles.Normal,
+        FontWeights.SemiBold, FontStretches.Normal);
 
-    private static Brush Frozen(Color c)
+    static PadPreview()
     {
-        var b = new SolidColorBrush(c);
-        b.Freeze();
-        return b;
+        var center = new RectangleGeometry(new Rect(110, 44, 340, 104), 44, 44);
+        var left = new EllipseGeometry(new Point(170, 150), 72, 82);
+        var right = new EllipseGeometry(new Point(390, 150), 72, 82);
+        var g = new CombinedGeometry(GeometryCombineMode.Union,
+            new CombinedGeometry(GeometryCombineMode.Union, center, left), right);
+        BodyGeo = g.GetFlattenedPathGeometry();
+        BodyGeo.Freeze();
     }
 
-    private static Pen FrozenPen(Brush b, double t)
+    private static Brush Grad(string a, string b)
     {
-        var p = new Pen(b, t);
+        var br = new LinearGradientBrush(Ui.C(a), Ui.C(b), 90);
+        br.Freeze();
+        return br;
+    }
+
+    private static Pen P(string c, double t)
+    {
+        var p = new Pen(Ui.B(c), t);
         p.Freeze();
         return p;
     }
@@ -35,7 +53,7 @@ public sealed class PadPreview : FrameworkElement
     public PadPreview()
     {
         Width = 560;
-        Height = 230;
+        Height = 250;
     }
 
     public void Update(in PadState s)
@@ -50,13 +68,20 @@ public sealed class PadPreview : FrameworkElement
         var s = _state;
         bool B(PadButtons b) => s.Buttons.HasFlag(b);
 
-        Stick(dc, new Point(90, 125), s.Lx, s.Ly, "Sol", B(PadButtons.L3));
-        Stick(dc, new Point(470, 125), s.Rx, s.Ry, "Sağ (mouse)", B(PadButtons.R3));
+        // tetikler ve omuz tuşları (gövdenin üstünde)
+        Trigger(dc, new Rect(120, 4, 110, 10), s.L2, "L2");
+        Trigger(dc, new Rect(330, 4, 110, 10), s.R2, "R2");
+        Pill(dc, new Rect(120, 20, 110, 16), "L1", B(PadButtons.L1));
+        Pill(dc, new Rect(330, 20, 110, 16), "R1", B(PadButtons.R1));
 
-        Trigger(dc, new Rect(30, 8, 120, 12), s.L2, "L2");
-        Trigger(dc, new Rect(410, 8, 120, 12), s.R2, "R2");
-        Pill(dc, new Rect(30, 26, 120, 18), "L1", B(PadButtons.L1));
-        Pill(dc, new Rect(410, 26, 120, 18), "R1", B(PadButtons.R1));
+        dc.DrawGeometry(BodyFill, BodyPen, BodyGeo);
+
+        // dokunmatik yüzey + share/options
+        dc.DrawRoundedRectangle(B(PadButtons.Touchpad) ? Lit : IdleDeep, RingPen, new Rect(232, 52, 96, 50), 10, 10);
+        Pill(dc, new Rect(196, 58, 28, 12), "", B(PadButtons.Share));
+        Pill(dc, new Rect(336, 58, 28, 12), "", B(PadButtons.Options));
+        Text(dc, "Create", new Point(210, 80), 9, B(PadButtons.Share));
+        Text(dc, "Options", new Point(350, 80), 9, B(PadButtons.Options));
 
         // yön tuşları
         var d = s.Dpad;
@@ -64,64 +89,64 @@ public sealed class PadPreview : FrameworkElement
         bool down = d is DpadDir.South or DpadDir.SouthEast or DpadDir.SouthWest;
         bool left = d is DpadDir.West or DpadDir.NorthWest or DpadDir.SouthWest;
         bool right = d is DpadDir.East or DpadDir.NorthEast or DpadDir.SouthEast;
-        var dc0 = new Point(215, 125);
-        Box(dc, new Rect(dc0.X - 11, dc0.Y - 40, 22, 26), up);
-        Box(dc, new Rect(dc0.X - 11, dc0.Y + 14, 22, 26), down);
-        Box(dc, new Rect(dc0.X - 40, dc0.Y - 11, 26, 22), left);
-        Box(dc, new Rect(dc0.X + 14, dc0.Y - 11, 26, 22), right);
+        var dp = new Point(160, 100);
+        dc.DrawRoundedRectangle(up ? Lit : Idle, null, new Rect(dp.X - 9, dp.Y - 32, 18, 22), 4, 4);
+        dc.DrawRoundedRectangle(down ? Lit : Idle, null, new Rect(dp.X - 9, dp.Y + 10, 18, 22), 4, 4);
+        dc.DrawRoundedRectangle(left ? Lit : Idle, null, new Rect(dp.X - 32, dp.Y - 9, 22, 18), 4, 4);
+        dc.DrawRoundedRectangle(right ? Lit : Idle, null, new Rect(dp.X + 10, dp.Y - 9, 22, 18), 4, 4);
 
         // yüz tuşları
-        var fc = new Point(345, 125);
-        Face(dc, new Point(fc.X, fc.Y - 30), "△", B(PadButtons.Triangle));
-        Face(dc, new Point(fc.X, fc.Y + 30), "✕", B(PadButtons.Cross));
-        Face(dc, new Point(fc.X - 30, fc.Y), "□", B(PadButtons.Square));
-        Face(dc, new Point(fc.X + 30, fc.Y), "○", B(PadButtons.Circle));
+        var fc = new Point(400, 100);
+        Face(dc, new Point(fc.X, fc.Y - 26), "△", B(PadButtons.Triangle));
+        Face(dc, new Point(fc.X, fc.Y + 26), "✕", B(PadButtons.Cross));
+        Face(dc, new Point(fc.X - 26, fc.Y), "□", B(PadButtons.Square));
+        Face(dc, new Point(fc.X + 26, fc.Y), "○", B(PadButtons.Circle));
 
-        // orta tuşlar
-        Pill(dc, new Rect(190, 18, 60, 18), "Share", B(PadButtons.Share));
-        Pill(dc, new Rect(255, 14, 50, 26), "Pad", B(PadButtons.Touchpad));
-        Pill(dc, new Rect(310, 18, 60, 18), "Options", B(PadButtons.Options));
-        Pill(dc, new Rect(255, 196, 50, 20), "PS", B(PadButtons.PS));
+        // analoglar
+        Stick(dc, new Point(222, 168), s.Lx, s.Ly, B(PadButtons.L3));
+        Stick(dc, new Point(338, 168), s.Rx, s.Ry, B(PadButtons.R3));
+        Text(dc, "L3", new Point(222, 214), 10, B(PadButtons.L3));
+        Text(dc, "R3 · mouse", new Point(338, 214), 10, B(PadButtons.R3));
+
+        // PS
+        dc.DrawEllipse(B(PadButtons.PS) ? Lit : IdleDeep, RingPen, new Point(280, 150), 11, 11);
+        Text(dc, "PS", new Point(280, 150), 8.5, B(PadButtons.PS));
     }
 
-    private void Stick(DrawingContext dc, Point c, byte x, byte y, string label, bool pressed)
+    private void Stick(DrawingContext dc, Point c, byte x, byte y, bool pressed)
     {
-        const double r = 62;
-        dc.DrawEllipse(pressed ? Lit : Dim, RingPen, c, r, r);
-        double px = (x - 128) / 127.0 * (r - 12), py = (y - 128) / 127.0 * (r - 12);
+        const double r = 30;
+        dc.DrawEllipse(IdleDeep, RingPen, c, r, r);
+        double px = (x - 128) / 127.0 * (r - 9), py = (y - 128) / 127.0 * (r - 9);
         var dot = new Point(c.X + px, c.Y + py);
-        if (Math.Abs(px) > 0.5 || Math.Abs(py) > 0.5)
-            dc.DrawLine(FrozenPen(Lit2, 3), c, dot);
-        dc.DrawEllipse(Lit2, null, dot, 11, 11);
-        Label(dc, label, new Point(c.X, c.Y + r + 14), 12);
+        if (Math.Abs(px) > 0.5 || Math.Abs(py) > 0.5) dc.DrawLine(TrailPen, c, dot);
+        dc.DrawEllipse(pressed ? Lit : Idle, RingPen, dot, 16, 16);
+        dc.DrawEllipse(StickDot, null, dot, 4, 4);
     }
 
     private void Trigger(DrawingContext dc, Rect r, byte v, string label)
     {
-        dc.DrawRoundedRectangle(Dim, null, r, 6, 6);
-        if (v > 0) dc.DrawRoundedRectangle(Lit, null, new Rect(r.X, r.Y, r.Width * v / 255.0, r.Height), 6, 6);
-        Label(dc, label, new Point(r.X + r.Width / 2, r.Y + r.Height / 2), 10);
+        dc.DrawRoundedRectangle(Idle, null, r, 5, 5);
+        if (v > 0) dc.DrawRoundedRectangle(Lit, null, new Rect(r.X, r.Y, r.Width * v / 255.0, r.Height), 5, 5);
+        Text(dc, label, new Point(r.X - 14, r.Y + r.Height / 2), 9.5, v > 0);
     }
 
     private void Pill(DrawingContext dc, Rect r, string label, bool on)
     {
-        dc.DrawRoundedRectangle(on ? Lit : Dim, null, r, r.Height / 2, r.Height / 2);
-        Label(dc, label, new Point(r.X + r.Width / 2, r.Y + r.Height / 2), 11);
+        dc.DrawRoundedRectangle(on ? Lit : Idle, null, r, r.Height / 2, r.Height / 2);
+        if (label.Length > 0) Text(dc, label, new Point(r.X + r.Width / 2, r.Y + r.Height / 2), 10, on);
     }
-
-    private void Box(DrawingContext dc, Rect r, bool on) =>
-        dc.DrawRoundedRectangle(on ? Lit : Dim, null, r, 5, 5);
 
     private void Face(DrawingContext dc, Point c, string sym, bool on)
     {
-        dc.DrawEllipse(on ? Lit : Dim, null, c, 16, 16);
-        Label(dc, sym, c, 15);
+        dc.DrawEllipse(on ? Lit : Idle, null, c, 13, 13);
+        Text(dc, sym, c, 13, on);
     }
 
-    private void Label(DrawingContext dc, string text, Point center, double size)
+    private void Text(DrawingContext dc, string text, Point center, double size, bool lit)
     {
-        var ft = new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, Font, size, Text,
-            VisualTreeHelper.GetDpi(this).PixelsPerDip);
+        var ft = new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, Font, size,
+            lit ? LabelLit : Label, VisualTreeHelper.GetDpi(this).PixelsPerDip);
         dc.DrawText(ft, new Point(center.X - ft.Width / 2, center.Y - ft.Height / 2));
     }
 }

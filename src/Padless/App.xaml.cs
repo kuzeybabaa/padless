@@ -29,7 +29,7 @@ public partial class App : Application
         }
 
         Wpf.Ui.Appearance.ApplicationAccentColorManager.Apply(
-            System.Windows.Media.Color.FromRgb(0x7C, 0x5C, 0xFF), Wpf.Ui.Appearance.ApplicationTheme.Dark);
+            System.Windows.Media.Color.FromRgb(0x7B, 0x6B, 0xFF), Wpf.Ui.Appearance.ApplicationTheme.Dark);
 
         DispatcherUnhandledException += OnUiException;
         AppDomain.CurrentDomain.UnhandledException += (_, ev) =>

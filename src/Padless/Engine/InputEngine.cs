@@ -45,6 +45,14 @@ public sealed unsafe class InputEngine : IDisposable
     private readonly Native.HookProc _kbProc, _msProc;
     private object _lastState = PadState.Neutral;
 
+    // ---- arayüz için gerçek ölçümler (oyunu etkilemez)
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> _physical = new();
+    private long _mouseMoves, _lastKbTick, _lastMouseTick;
+    private double _pendingStamp;
+    private readonly float[] _latency = new float[256];
+    private int _latencyCount, _latencyPos;
+    private readonly object _latLock = new();
+
     public event Action<bool>? ActiveChanged;
     public event Action<int>? ProfileCycled;
     public event Action<string>? KeyCaptured;
@@ -57,6 +65,37 @@ public sealed unsafe class InputEngine : IDisposable
     public PadState LastState => (PadState)_lastState;
     public ControllerOutput Output => _output;
     public Beeper Sound => _beeper;
+
+    /// <summary>Şu an fiziksel olarak basılı tuşlar (Padless kapalıyken de; sadece arayüz için).</summary>
+    public ICollection<string> PhysicalPressed => _physical.Keys;
+    /// <summary>Toplam mouse hareket olayı sayısı (yenileme hızını ölçmek için).</summary>
+    public long MouseMoveCount => Interlocked.Read(ref _mouseMoves);
+    public long LastKeyboardTick => Interlocked.Read(ref _lastKbTick);
+    public long LastMouseTick => Interlocked.Read(ref _lastMouseTick);
+
+    /// <summary>Tuşa basılmasından sanal kontrolcünün güncellenmesine kadar geçen sürenin medyanı (ms).</summary>
+    public double? MedianLatencyMs
+    {
+        get
+        {
+            float[] copy;
+            lock (_latLock)
+            {
+                if (_latencyCount == 0) return null;
+                copy = _latency.Take(_latencyCount).ToArray();
+            }
+            Array.Sort(copy);
+            return copy[copy.Length / 2];
+        }
+    }
+
+    private void Physical(string name, bool down, bool mouse)
+    {
+        if (down) _physical[name] = 1;
+        else _physical.TryRemove(name, out _);
+        if (mouse) Interlocked.Exchange(ref _lastMouseTick, Environment.TickCount64);
+        else Interlocked.Exchange(ref _lastKbTick, Environment.TickCount64);
+    }
 
     public InputEngine(AppSettings settings, ControllerOutput output)
     {
@@ -282,8 +321,10 @@ public sealed unsafe class InputEngine : IDisposable
         bool fresh = false;
         lock (_lock)
         {
-            if (down) fresh = _pressed.TryAdd(name, Now());
+            double t = Now();
+            if (down) fresh = _pressed.TryAdd(name, t);
             else _pressed.Remove(name);
+            if (_pendingStamp == 0) _pendingStamp = t;
         }
         _signal.Set();
         if (fresh) OnNewPress(name);
@@ -301,6 +342,7 @@ public sealed unsafe class InputEngine : IDisposable
                     bool down = wParam is Native.WM_KEYDOWN or Native.WM_SYSKEYDOWN;
                     if (InputKeys.NameByVk.TryGetValue((int)kb->vkCode, out var name))
                     {
+                        Physical(name, down, false);
                         if (HandleCommon(name, down)) return 1;
                         if (_active)
                         {
@@ -347,6 +389,7 @@ public sealed unsafe class InputEngine : IDisposable
                 {
                     bool down = msg is Native.WM_LBUTTONDOWN or Native.WM_RBUTTONDOWN or Native.WM_MBUTTONDOWN
                         or Native.WM_XBUTTONDOWN;
+                    Physical(button, down, true);
                     if (HandleCommon(button, down)) return 1;
                     if (_active)
                     {
@@ -371,13 +414,24 @@ public sealed unsafe class InputEngine : IDisposable
                         return 1;
                     }
                 }
+                else if (msg == Native.WM_MOUSEMOVE && !_active)
+                {
+                    Interlocked.Increment(ref _mouseMoves);
+                    Interlocked.Exchange(ref _lastMouseTick, Environment.TickCount64);
+                }
                 else if (_active && msg == Native.WM_MOUSEMOVE)
                 {
+                    Interlocked.Increment(ref _mouseMoves);
                     var (cx, cy) = Center();
                     int dx = ms->pt.X - cx, dy = ms->pt.Y - cy;
                     if (dx != 0 || dy != 0)
                     {
-                        lock (_lock) _mouse.Add(Now(), dx, dy);
+                        lock (_lock)
+                        {
+                            double t = Now();
+                            _mouse.Add(t, dx, dy);
+                            if (_pendingStamp == 0) _pendingStamp = t;
+                        }
                         _signal.Set();
                     }
                     return 1; // imleç yerinde kalır
@@ -393,6 +447,16 @@ public sealed unsafe class InputEngine : IDisposable
             // yok say
         }
         return Native.CallNextHookEx(0, nCode, wParam, lParam);
+    }
+
+    private void RecordLatency(double ms)
+    {
+        lock (_latLock)
+        {
+            _latency[_latencyPos] = (float)ms;
+            _latencyPos = (_latencyPos + 1) % _latency.Length;
+            if (_latencyCount < _latency.Length) _latencyCount++;
+        }
     }
 
     // ------------------------------------------------------------------ çıkış
@@ -425,6 +489,7 @@ public sealed unsafe class InputEngine : IDisposable
                 if (_stop) break;
 
                 PadState st;
+                double stamp = 0;
                 if (_active)
                 {
                     double now = Now();
@@ -449,6 +514,8 @@ public sealed unsafe class InputEngine : IDisposable
                         }
                         PadMapper.ActiveActions(_pressed, snap.Binds, now, acts);
                         v = _mouse.Velocity(now, snap.Mouse.SmoothingMs / 1000.0);
+                        stamp = _pendingStamp;
+                        _pendingStamp = 0;
                     }
                     var stick = PadMapper.StickFromVelocity(v.Vx, v.Vy, snap.Mouse);
                     st = PadMapper.Compute(acts, stick, snap.WalkScale);
@@ -469,6 +536,7 @@ public sealed unsafe class InputEngine : IDisposable
                     last = st;
                     first = false;
                     _lastState = st;
+                    if (stamp > 0) RecordLatency((Now() - stamp) * 1000.0);
                 }
             }
         }

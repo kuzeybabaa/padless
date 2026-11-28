@@ -1,78 +1,172 @@
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
-using System.Windows.Media;
-using System.Windows.Shapes;
+using System.Windows.Input;
 using System.Windows.Threading;
 using Padless.Core;
 using Padless.Services;
+using Padless.UI;
 
 namespace Padless.Views;
 
 public partial class MouseView : UserControl
 {
     private static AppState S => AppState.I;
-    private bool _binding;
+    private static MouseSettings M => S.Settings.CurrentProfile.Mouse;
+    private bool _loading = true;
+    private readonly MouseFilter _filter = new();
+    private Point? _last;
+    private readonly DispatcherTimer _decay = new() { Interval = TimeSpan.FromMilliseconds(16) };
+
+    private static readonly (string Key, string Name)[] Inputs =
+    [
+        (InputKeys.LMB, "Sol tık"), (InputKeys.RMB, "Sağ tık"), (InputKeys.MMB, "Tekerlek tık"),
+        (InputKeys.WheelUp, "Tekerlek ↑"), (InputKeys.WheelDown, "Tekerlek ↓"),
+        (InputKeys.MB4, "Yan tuş (geri)"), (InputKeys.MB5, "Yan tuş (ileri)"),
+    ];
 
     public MouseView()
     {
         InitializeComponent();
-        Loaded += (_, _) => Bind();
+        Loaded += (_, _) => Load();
         S.ProfilesChanged += () =>
         {
-            if (IsLoaded) Bind();
+            if (IsLoaded) Load();
         };
-        Form.AddHandler(RangeBase.ValueChangedEvent,
-            new RoutedPropertyChangedEventHandler<double>((s, e) => OnEdited(s, e)), true);
-        Form.AddHandler(ToggleButton.CheckedEvent, new RoutedEventHandler(OnEdited), true);
-        Form.AddHandler(ToggleButton.UncheckedEvent, new RoutedEventHandler(OnEdited), true);
+        MouseDiag.RegionClicked += k => (Window.GetWindow(this) as MainWindow)?.OpenMapping(k);
+        _decay.Tick += (_, _) => UpdateTest();
     }
 
-    private void Bind()
-    {
-        _binding = true;
-        Form.DataContext = S.Settings.CurrentProfile.Mouse;
-        Subtitle.Text = $"Profil: {S.Settings.CurrentProfile.Name}. Mouse hareketi PS5'e sağ analog olarak gider; " +
-                        "ayarlar anında geçerli olur, oyunda deneyerek ince ayar yap.";
-        _binding = false;
-        DrawChart();
-    }
+    private static double Now() => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
 
-    private void OnEdited(object sender, RoutedEventArgs e)
+    private void Load()
     {
-        if (_binding) return;
-        // bağlama kaynağı güncellendikten sonra çalışsın
-        Dispatcher.BeginInvoke(() =>
+        _loading = true;
+        ProfileBox.ItemsSource = null;
+        ProfileBox.ItemsSource = S.Settings.Profiles;
+        ProfileBox.SelectedIndex = S.Settings.ActiveProfile;
+        var m = M;
+        SensX.Value = m.Sensitivity;
+        SensY.Value = m.Sensitivity * m.YMultiplier;
+        LinkBox.IsChecked = Math.Abs(m.YMultiplier - 1) < 0.001;
+        SensY.IsEnabled = LinkBox.IsChecked != true;
+        InvertBox.IsChecked = m.InvertY;
+        Curve.Value = m.Curve;
+        Dz.Value = m.AntiDeadzone;
+        Smooth.Value = m.SmoothingMs;
+        _loading = false;
+        UpdateLabels();
+
+        var info = ActionLabels.Build(S.Settings.CurrentProfile);
+        MouseDiag.Assignments = info;
+        MouseDiag.Refresh();
+        MouseList.ItemsSource = Inputs.Select(i => new
         {
+            i.Key, i.Name, Action = info.TryGetValue(i.Key, out var k) ? k.Short : "—",
+        }).ToList();
+    }
+
+    private void UpdateLabels()
+    {
+        var m = M;
+        SensXVal.Text = $"{m.Sensitivity:0.00}";
+        SensYVal.Text = $"{m.Sensitivity * m.YMultiplier:0.00}";
+        CurveVal.Text = $"{m.Curve:0.00}";
+        DzVal.Text = $"{m.AntiDeadzone:0.00}";
+        SmoothVal.Text = $"{m.SmoothingMs:0} ms";
+        Chart.Settings = m;
+        Chart.Refresh();
+    }
+
+    private void Slider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_loading) return;
+        var m = M;
+        if (sender == SensX)
+        {
+            double y = m.Sensitivity * m.YMultiplier;
+            m.Sensitivity = Math.Round(SensX.Value, 2);
+            if (LinkBox.IsChecked == true) m.YMultiplier = 1;
+            else m.YMultiplier = Math.Clamp(y / m.Sensitivity, 0.2, 3);
+            _loading = true;
+            SensY.Value = m.Sensitivity * m.YMultiplier;
+            _loading = false;
+        }
+        else if (sender == SensY)
+        {
+            m.YMultiplier = Math.Clamp(Math.Round(SensY.Value, 2) / m.Sensitivity, 0.2, 3);
+        }
+        else if (sender == Curve) m.Curve = Math.Round(Curve.Value, 2);
+        else if (sender == Dz) m.AntiDeadzone = Math.Round(Dz.Value, 2);
+        else if (sender == Smooth) m.SmoothingMs = Math.Round(Smooth.Value);
+        S.Changed();
+        UpdateLabels();
+    }
+
+    private void Link_Click(object sender, RoutedEventArgs e)
+    {
+        bool linked = LinkBox.IsChecked == true;
+        SensY.IsEnabled = !linked;
+        if (linked)
+        {
+            M.YMultiplier = 1;
+            _loading = true;
+            SensY.Value = M.Sensitivity;
+            _loading = false;
             S.Changed();
-            DrawChart();
-        }, DispatcherPriority.Background);
+        }
+        UpdateLabels();
     }
 
-    private void DrawChart()
+    private void Toggle_Click(object sender, RoutedEventArgs e)
     {
-        Chart.Children.Clear();
-        double w = Chart.Width, h = Chart.Height;
-        var grid = new SolidColorBrush(Color.FromArgb(0x22, 0xFF, 0xFF, 0xFF));
-        for (int i = 1; i < 4; i++)
+        if (_loading) return;
+        M.InvertY = InvertBox.IsChecked == true;
+        S.Changed();
+        UpdateLabels();
+    }
+
+    private void ProfileBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || ProfileBox.SelectedIndex < 0) return;
+        S.Settings.ActiveProfile = ProfileBox.SelectedIndex;
+        S.NotifyProfilesChanged();
+    }
+
+    private void MouseItem_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is string k) (Window.GetWindow(this) as MainWindow)?.OpenMapping(k);
+    }
+
+    // ------------------------------------------------------------------ test alanı
+    private void TestPad_MouseMove(object sender, MouseEventArgs e)
+    {
+        var p = e.GetPosition(TestPad);
+        var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(TestPad);
+        if (_last is { } l)
         {
-            Chart.Children.Add(new Line { X1 = 0, X2 = w, Y1 = h * i / 4, Y2 = h * i / 4, Stroke = grid });
-            Chart.Children.Add(new Line { X1 = w * i / 4, X2 = w * i / 4, Y1 = 0, Y2 = h, Stroke = grid });
+            int dx = (int)Math.Round((p.X - l.X) * dpi.DpiScaleX), dy = (int)Math.Round((p.Y - l.Y) * dpi.DpiScaleY);
+            if (dx != 0 || dy != 0) _filter.Add(Now(), dx, dy);
         }
-        var m = S.Settings.CurrentProfile.Mouse;
-        const double maxSpeed = 4000; // sayım/sn
-        var line = new Polyline
-        {
-            Stroke = (Brush)FindResource("PadGradient"),
-            StrokeThickness = 3.5,
-            StrokeLineJoin = PenLineJoin.Round,
-        };
-        for (int i = 0; i <= 120; i++)
-        {
-            double speed = maxSpeed * i / 120.0;
-            double v = i == 0 ? 0 : PadMapper.StickFromVelocity(speed, 0, m).X;
-            line.Points.Add(new Point(w * i / 120.0, h - v * (h - 4) - 2));
-        }
-        Chart.Children.Add(line);
+        _last = p;
+        if (!_decay.IsEnabled) _decay.Start();
+    }
+
+    private void TestPad_MouseLeave(object sender, MouseEventArgs e) => _last = null;
+
+    private void UpdateTest()
+    {
+        var m = M;
+        var (vx, vy) = _filter.Velocity(Now(), Math.Max(0.016, m.SmoothingMs / 1000.0));
+        var (x, y) = PadMapper.StickFromVelocity(vx, vy, m);
+        Canvas.SetLeft(TestDot, 46 + x * 46);
+        Canvas.SetTop(TestDot, 46 + y * 46);
+        double speed = Math.Sqrt(vx * vx + vy * vy);
+        double mag = Math.Sqrt(x * x + y * y);
+        TestText.Text = mag > 0.001 ? $"analog %{mag * 100:0}" : "sağ analog";
+        Chart.LiveSpeed = speed > 1 ? speed : -1;
+        LiveLabel.Text = speed > 1 ? "CANLI" : "TEST ALANI";
+        Chart.Refresh();
+        if (_filter.IsEmpty && _last is null) _decay.Stop();
     }
 }

@@ -1,116 +1,172 @@
 <UserControl x:Class="Padless.Views.HelpView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:p="clr-namespace:Padless.UI">
     <UserControl.Resources>
-        <Style x:Key="StepNum" TargetType="Border">
-            <Setter Property="Width" Value="34" />
-            <Setter Property="Height" Value="34" />
-            <Setter Property="CornerRadius" Value="17" />
-            <Setter Property="Background" Value="{StaticResource PadGradient}" />
+        <Style x:Key="Num" TargetType="Border">
+            <Setter Property="Width" Value="30" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="CornerRadius" Value="15" />
+            <Setter Property="Background" Value="{StaticResource B.AccentSoft}" />
+            <Setter Property="BorderBrush" Value="{StaticResource B.AccentBorder}" />
+            <Setter Property="BorderThickness" Value="1" />
             <Setter Property="VerticalAlignment" Value="Top" />
         </Style>
-        <Style x:Key="StepNumText" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="White" />
-            <Setter Property="FontWeight" Value="Bold" />
-            <Setter Property="FontSize" Value="16" />
+        <Style x:Key="NumText" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Foreground" Value="{StaticResource B.AccentHi}" />
             <Setter Property="HorizontalAlignment" Value="Center" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
-        <Style x:Key="Body" TargetType="TextBlock">
-            <Setter Property="TextWrapping" Value="Wrap" />
-            <Setter Property="FontSize" Value="13.5" />
-            <Setter Property="LineHeight" Value="21" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        <Style x:Key="Rail" TargetType="Rectangle">
+            <Setter Property="Width" Value="1" />
+            <Setter Property="Fill" Value="{StaticResource B.BorderStrong}" />
+            <Setter Property="Margin" Value="0,34,0,0" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="Width" Value="1" />
+        </Style>
+        <Style x:Key="Q" TargetType="TextBlock" BasedOn="{StaticResource T.H3}">
+            <Setter Property="Margin" Value="0,0,0,4" />
+        </Style>
+        <Style x:Key="Kbd" TargetType="Border">
+            <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="Background" Value="{StaticResource B.Elevated}" />
+            <Setter Property="BorderBrush" Value="{StaticResource B.BorderStrong}" />
+            <Setter Property="BorderThickness" Value="1,1,1,2" />
+            <Setter Property="CornerRadius" Value="5" />
+            <Setter Property="Padding" Value="8,1" />
         </Style>
     </UserControl.Resources>
+
     <StackPanel>
-        <TextBlock Text="Nasıl kullanılır" Style="{StaticResource PageTitle}" />
-        <TextBlock Style="{StaticResource PageSubtitle}"
-                   Text="Görüntü PS5'ten monitöre HDMI ile direkt gelir (2K + HDR, kayıpsız). Padless sadece klavye ve mouse'u sanal bir PS4 kontrolcüsüne çevirir; Remote Play bu kontrolcünün tuşlarını PS5'e iletir." />
+        <StackPanel Margin="0,4,0,22">
+            <TextBlock Text="Rehber" Style="{StaticResource T.H1}" />
+            <TextBlock Style="{StaticResource T.Body}" Margin="0,4,0,0"
+                       Text="Görüntü PS5'ten monitöre HDMI ile direkt gelir (2K + HDR, kayıpsız). Padless klavye ve mouse'u sanal bir PS4 kontrolcüsüne çevirir; Remote Play bu kontrolcüyü PS5'e iletir." />
+        </StackPanel>
 
-        <Border Style="{StaticResource Panel}">
-            <Grid>
-                <Grid.ColumnDefinitions><ColumnDefinition Width="50" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                <Border Style="{StaticResource StepNum}"><TextBlock Text="1" Style="{StaticResource StepNumText}" /></Border>
-                <StackPanel Grid.Column="1">
-                    <TextBlock Text="PS5'i hazırla (bir kere)" Style="{StaticResource SectionTitle}" />
-                    <TextBlock Style="{StaticResource Body}">
-                        • Ayarlar → Sistem → Uzaktan Oynatma → <Bold>Uzaktan Oynatmayı Etkinleştir</Bold>.<LineBreak />
-                        • Ayarlar → Ekran ve Video → Video Çıkışı: <Bold>1440p</Bold> ve <Bold>HDR açık</Bold>.<LineBreak />
-                        • En düşük gecikme için <Bold>PS5'i ethernet kablosuyla</Bold> modeme bağla.
-                    </TextBlock>
+        <Grid Margin="0,0,0,16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="3*" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="2*" />
+            </Grid.ColumnDefinitions>
+
+            <Border Style="{StaticResource Card}" Padding="26,24">
+                <StackPanel>
+                    <TextBlock Text="Kurulum ve oynama" Style="{StaticResource T.H2}" Margin="0,0,0,20" />
+
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="46" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <Rectangle Style="{StaticResource Rail}" Margin="15,34,0,0" />
+                        <Border Style="{StaticResource Num}" HorizontalAlignment="Left"><TextBlock Text="1" Style="{StaticResource NumText}" /></Border>
+                        <StackPanel Grid.Column="1" Margin="0,4,0,24">
+                            <TextBlock Text="PS5'i hazırla" Style="{StaticResource T.H3}" />
+                            <TextBlock Style="{StaticResource T.Body}" Margin="0,4,0,0"
+                                       Text="Ayarlar → Sistem → Uzaktan Oynatma → Etkinleştir. Ekran ve Video'da 1440p ve HDR'yi aç. En düşük gecikme için PS5'i kabloyla bağla." />
+                        </StackPanel>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="46" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <Rectangle Style="{StaticResource Rail}" Margin="15,34,0,0" />
+                        <Border Style="{StaticResource Num}" HorizontalAlignment="Left"><TextBlock Text="2" Style="{StaticResource NumText}" /></Border>
+                        <StackPanel Grid.Column="1" Margin="0,4,0,24">
+                            <TextBlock Text="chiaki-ng ile PS5'i bir kez kaydet" Style="{StaticResource T.H3}" />
+                            <TextBlock Style="{StaticResource T.Body}" Margin="0,4,0,0"
+                                       Text="Genel Bakış'taki Remote Play kartından chiaki-ng'yi kur, PSN ile giriş yap ve PS5'teki Uzaktan Oynatma → Cihaz Bağla kodunu gir. Ayarlarından çözünürlüğü en düşüğe çek." />
+                            <Button Style="{StaticResource Btn.Secondary}" Content="chiaki-ng sayfası" p:Ui.Icon="LinkSquare24"
+                                    HorizontalAlignment="Left" Margin="0,12,0,0" Click="Chiaki_Click" />
+                        </StackPanel>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="46" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <Rectangle Style="{StaticResource Rail}" Margin="15,34,0,0" />
+                        <Border Style="{StaticResource Num}" HorizontalAlignment="Left"><TextBlock Text="3" Style="{StaticResource NumText}" /></Border>
+                        <StackPanel Grid.Column="1" Margin="0,4,0,24">
+                            <TextBlock Text="Oyna'ya bas" Style="{StaticResource T.H3}" />
+                            <TextBlock Style="{StaticResource T.Body}" Margin="0,4,0,0"
+                                       Text="Padless chiaki-ng'yi açar, PS5'e bağlanır ve 3 saniye geri sayar. Bu sırada monitörünü PS5 (HDMI) girişine al." />
+                        </StackPanel>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="46" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource Num}" HorizontalAlignment="Left"><TextBlock Text="4" Style="{StaticResource NumText}" /></Border>
+                        <StackPanel Grid.Column="1" Margin="0,4,0,0">
+                            <TextBlock Text="Oyunda" Style="{StaticResource T.H3}" />
+                            <TextBlock Style="{StaticResource T.Body}" Margin="0,4,0,0"
+                                       Text="Araca binince (F) araç profiline, inince yaya profiline kendiliğinden geçilir. PC'ye dönmek için F8; acil durumda Esc tuşunu 2 saniye basılı tut. Padless açıkken imlecin yerinde kilitlenmesi normaldir." />
+                        </StackPanel>
+                    </Grid>
                 </StackPanel>
-            </Grid>
-        </Border>
+            </Border>
 
-        <Border Style="{StaticResource Panel}">
-            <Grid>
-                <Grid.ColumnDefinitions><ColumnDefinition Width="50" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                <Border Style="{StaticResource StepNum}"><TextBlock Text="2" Style="{StaticResource StepNumText}" /></Border>
-                <StackPanel Grid.Column="1">
-                    <TextBlock Text="chiaki-ng kur ve PS5'e bağla (bir kere)" Style="{StaticResource SectionTitle}" />
-                    <TextBlock Style="{StaticResource Body}">
-                        chiaki-ng ücretsiz bir Remote Play programıdır. Kurduktan sonra PSN hesabınla giriş yap,
-                        PS5'te <Bold>Uzaktan Oynatma → Cihaz Bağla</Bold> ekranındaki kodu gir.<LineBreak />
-                        Görüntüsünü izlemeyeceğin için ayarlarından çözünürlüğü <Bold>en düşüğe</Bold> (360p/540p) çek;
-                        ağ ve PC yorulmaz, tuşlar daha hızlı gider.
-                    </TextBlock>
-                    <ui:Button Content="chiaki-ng indir" Icon="{ui:SymbolIcon ArrowDownload24}" Margin="0,10,0,0"
-                               Click="Chiaki_Click" />
-                </StackPanel>
-            </Grid>
-        </Border>
-
-        <Border Style="{StaticResource Panel}">
-            <Grid>
-                <Grid.ColumnDefinitions><ColumnDefinition Width="50" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                <Border Style="{StaticResource StepNum}"><TextBlock Text="3" Style="{StaticResource StepNumText}" /></Border>
-                <StackPanel Grid.Column="1">
-                    <TextBlock Text="Her oynayışta (tek tuş)" Style="{StaticResource SectionTitle}" />
-                    <TextBlock Style="{StaticResource Body}">
-                        1. Padless'ı aç ve <Bold>OYNA</Bold>'ya bas. Padless chiaki-ng'yi kendisi açar, PS5'e bağlanır ve 3 saniye geri sayar.<LineBreak />
-                        2. Geri sayım biterken monitörün girişini <Bold>PS5 (HDMI)</Bold>'e çevir — artık klavye ve mouse PS5'te.<LineBreak />
-                        3. Araca binince (F) Padless araç profiline, inince yaya profiline <Bold>kendisi</Bold> geçer.<LineBreak />
-                        4. PC'ye dönmek için <Bold>F8</Bold>. Acil durumda <Bold>Esc tuşunu 2 saniye basılı tut</Bold>.<LineBreak />
-                        Mouse'un "donması" normaldir: Padless açıkken imleç yerinde kilitlenir ve tüm hareket PS5'e gider.
-                        PC ekranının üstündeki şerit bunu gösterir. chiaki-ng kapanırsa Padless kendiliğinden durur.
-                    </TextBlock>
-                </StackPanel>
-            </Grid>
-        </Border>
-
-        <Border Style="{StaticResource Panel}">
-            <StackPanel>
-                <TextBlock Text="Sesler" Style="{StaticResource SectionTitle}" />
-                <TextBlock Style="{StaticResource Body}">
-                    <Bold>Yükselen iki bip</Bold>: açıldı.   <Bold>Alçalan iki bip</Bold>: kapandı.<LineBreak />
-                    <Bold>Üç kalın bip</Bold>: Remote Play penceresi bulunamadı ya da öne gelmedi — chiaki-ng'nin açık olduğundan emin ol.<LineBreak />
-                    <Bold>Kısa bipler</Bold> (F9): geçilen profilin sırası (1 bip = 1. profil, 2 bip = 2. profil...).
-                </TextBlock>
+            <StackPanel Grid.Column="2">
+                <Border Style="{StaticResource Card}" Margin="0,0,0,16">
+                    <StackPanel>
+                        <TextBlock Text="Kısayollar" Style="{StaticResource T.H2}" Margin="0,0,0,14" />
+                        <Grid Margin="0,0,0,10">
+                            <TextBlock Text="PC'ye dön / PS5'e ver" Style="{StaticResource T.Body}" />
+                            <Border Style="{StaticResource Kbd}">
+                                <TextBlock x:Name="ToggleKeyText" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource B.Text}" />
+                            </Border>
+                        </Grid>
+                        <Grid Margin="0,0,0,10">
+                            <TextBlock Text="Profil değiştir" Style="{StaticResource T.Body}" />
+                            <Border Style="{StaticResource Kbd}">
+                                <TextBlock x:Name="ProfileKeyText" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource B.Text}" />
+                            </Border>
+                        </Grid>
+                        <Grid>
+                            <TextBlock Text="Acil çıkış (2 sn basılı)" Style="{StaticResource T.Body}" />
+                            <Border Style="{StaticResource Kbd}">
+                                <TextBlock x:Name="EmergencyKeyText" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource B.Text}" />
+                            </Border>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="Sesler" Style="{StaticResource T.H2}" Margin="0,0,0,6" />
+                        <TextBlock Text="Monitör PS5'teyken durumu sesle anlarsın." Style="{StaticResource T.Caption}" Margin="0,0,0,14" />
+                        <TextBlock Text="İki yükselen bip" Style="{StaticResource Q}" />
+                        <TextBlock Text="Açıldı, kontrol PS5'te." Style="{StaticResource T.Caption}" Margin="0,0,0,10" />
+                        <TextBlock Text="İki alçalan bip" Style="{StaticResource Q}" />
+                        <TextBlock Text="Kapandı, klavye ve mouse PC'de." Style="{StaticResource T.Caption}" Margin="0,0,0,10" />
+                        <TextBlock Text="Alçak → tiz  ·  tiz → alçak" Style="{StaticResource Q}" />
+                        <TextBlock Text="Araca bindin  ·  araçtan indin." Style="{StaticResource T.Caption}" Margin="0,0,0,10" />
+                        <TextBlock Text="Üç kalın bip" Style="{StaticResource Q}" />
+                        <TextBlock Text="Başlatılamadı (ör. Remote Play açık değil)." Style="{StaticResource T.Caption}" />
+                    </StackPanel>
+                </Border>
             </StackPanel>
-        </Border>
+        </Grid>
 
-        <Border Style="{StaticResource Panel}">
+        <Border Style="{StaticResource Card}">
             <StackPanel>
-                <TextBlock Text="Sorun giderme" Style="{StaticResource SectionTitle}" />
-                <TextBlock Style="{StaticResource Body}">
-                    • <Bold>Oyunda tuşlar çalışmıyor:</Bold> chiaki-ng'yi Padless'tan SONRA aç ki sanal kontrolcüyü görsün; Ana Sayfa'daki canlı önizlemede tuşların yandığını kontrol et.<LineBreak />
-                    • <Bold>Kamera yavaş/hızlı ya da küçük hareketlere tepki vermiyor:</Bold> Mouse sayfasından hassasiyet ve ölü bölge telafisini ayarla.<LineBreak />
-                    • <Bold>Gecikme hissediliyor:</Bold> PS5'i kabloya bağla, chiaki-ng çözünürlüğünü düşür, Mouse sayfasında yumuşatmayı azalt.<LineBreak />
-                    • <Bold>Tuş düzeni oyunla uyuşmuyor:</Bold> Varsayılan tuşlar GTA V'in PlayStation düzenine göredir; oyunun kontrol menüsüne bakıp Tuşlar sayfasından değiştir.<LineBreak />
-                    • <Bold>Yönetici olarak çalışan pencerelerde</Bold> Padless tuşları yakalayamaz; chiaki-ng'yi normal aç.
-                </TextBlock>
-            </StackPanel>
-        </Border>
-
-        <Border Style="{StaticResource Panel}">
-            <StackPanel>
-                <TextBlock Text="Bilmen gerekenler" Style="{StaticResource SectionTitle}" />
-                <TextBlock Style="{StaticResource Body}">
-                    Oyun seni normal bir kontrolcü olarak görür; nişan yardımı çalışır. Çevrimiçi modlarda (GTA Online gibi)
-                    üçüncü parti giriş araçları oyunun kurallarına aykırı sayılabilir — kullanırsan risk sana aittir.
-                </TextBlock>
+                <TextBlock Text="Sorun giderme" Style="{StaticResource T.H2}" Margin="0,0,0,16" />
+                <UniformGrid Columns="2">
+                    <StackPanel Margin="0,0,24,18">
+                        <TextBlock Text="Oyunda tuşlar çalışmıyor" Style="{StaticResource Q}" />
+                        <TextBlock Style="{StaticResource T.Body}" Text="Oyna düğmesini kullan; chiaki-ng'yi elle açtıysan Padless'tan sonra açılmış olmalı. Genel Bakış'taki canlı kontrolcüde tuşların yandığını kontrol et." />
+                    </StackPanel>
+                    <StackPanel Margin="0,0,0,18">
+                        <TextBlock Text="Kamera yavaş ya da küçük hareketlere tepkisiz" Style="{StaticResource Q}" />
+                        <TextBlock Style="{StaticResource T.Body}" Text="Mouse sayfasında hassasiyeti ve ölü bölge telafisini artır; test alanında hemen dene." />
+                    </StackPanel>
+                    <StackPanel Margin="0,0,24,0">
+                        <TextBlock Text="Gecikme hissediliyor" Style="{StaticResource Q}" />
+                        <TextBlock Style="{StaticResource T.Body}" Text="PS5'i kabloya bağla, chiaki-ng çözünürlüğünü düşür, Mouse sayfasında yumuşatmayı azalt. Genel Bakış'ta ping ve işleme süresini gör." />
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Text="Tuş düzeni oyunla uyuşmuyor" Style="{StaticResource Q}" />
+                        <TextBlock Style="{StaticResource T.Body}" Text="Varsayılanlar GTA V'in PlayStation düzenine göredir. Oyunun kontrol menüsüne bakıp Tuş Atama'dan değiştir." />
+                    </StackPanel>
+                </UniformGrid>
+                <Rectangle Style="{StaticResource Divider}" Margin="0,20,0,14" />
+                <TextBlock Style="{StaticResource T.Caption}"
+                           Text="Padless; Sony, PlayStation veya Rockstar Games ile bağlantılı değildir. Çevrimiçi modlarda üçüncü parti giriş araçları oyunun kurallarına aykırı sayılabilir; risk kullanıcıya aittir." />
             </StackPanel>
         </Border>
     </StackPanel>
