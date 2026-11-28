@@ -67,6 +67,29 @@ public sealed class AppSettings
     public int ActiveProfile { get; set; }
     public List<Profile> Profiles { get; set; } = DefaultProfiles();
 
+    // ------------------------------------------------------------ otomatik araç algılama
+    /// <summary>Araca bin/in tuşuna basınca yaya ↔ araç profili otomatik değişsin.</summary>
+    public bool AutoVehicle { get; set; } = true;
+    public string VehicleToggleKey { get; set; } = "F";
+    public string OnFootProfileName { get; set; } = "Yaya";
+    public string VehicleProfileName { get; set; } = "Araç";
+
+    // ------------------------------------------------------------ oyna akışı / güvenlik
+    /// <summary>Remote Play penceresi yokken açılmayı reddet (kilitlenmeyi önler).</summary>
+    public bool RequireRemotePlay { get; set; } = true;
+    /// <summary>"Oyna" düğmesine basınca kontrol PS5'e geçmeden önceki geri sayım.</summary>
+    public int CountdownSeconds { get; set; } = 3;
+    public bool ShowOverlay { get; set; } = true;
+    /// <summary>Bu tuşu 2 saniye basılı tutmak her zaman Padless'ı durdurur.</summary>
+    public string EmergencyKey { get; set; } = "ESC";
+    /// <summary>Boşsa chiaki-ng otomatik bulunur.</summary>
+    public string ChiakiPath { get; set; } = "";
+    /// <summary>Boşsa chiaki-ng ayarlarından / ağ taramasından bulunur.</summary>
+    public string Ps5Address { get; set; } = "";
+
+    public int ProfileIndex(string name) =>
+        Profiles.FindIndex(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase));
+
     public Profile CurrentProfile
     {
         get
@@ -158,6 +181,16 @@ public sealed class AppSettings
         RemotePlayWindowKeywords = [.. o.RemotePlayWindowKeywords];
         Profiles = o.Profiles.Select(p => p.Clone()).ToList();
         ActiveProfile = o.ActiveProfile;
+        AutoVehicle = o.AutoVehicle;
+        VehicleToggleKey = o.VehicleToggleKey;
+        OnFootProfileName = o.OnFootProfileName;
+        VehicleProfileName = o.VehicleProfileName;
+        RequireRemotePlay = o.RequireRemotePlay;
+        CountdownSeconds = o.CountdownSeconds;
+        ShowOverlay = o.ShowOverlay;
+        EmergencyKey = o.EmergencyKey;
+        ChiakiPath = o.ChiakiPath;
+        Ps5Address = o.Ps5Address;
     }
 
     /// <summary>Elle bozulmuş ayar dosyasını kullanılabilir hâle getirir.</summary>
@@ -166,6 +199,13 @@ public sealed class AppSettings
         if (!InputKeys.IsValid(ToggleKey)) ToggleKey = "F8";
         if (!InputKeys.IsValid(ProfileKey) || ProfileKey == ToggleKey) ProfileKey = ToggleKey == "F9" ? "F10" : "F9";
         TickHz = Math.Clamp(TickHz, 125, 2000);
+        if (!InputKeys.IsValid(VehicleToggleKey ?? "")) VehicleToggleKey = "F";
+        if (!InputKeys.IsValid(EmergencyKey ?? "")) EmergencyKey = "ESC";
+        OnFootProfileName ??= "Yaya";
+        VehicleProfileName ??= "Araç";
+        ChiakiPath ??= "";
+        Ps5Address = (Ps5Address ?? "").Trim();
+        CountdownSeconds = Math.Clamp(CountdownSeconds, 0, 10);
         WalkScale = Math.Clamp(WalkScale, 0.1, 1.0);
         RemotePlayWindowKeywords = (RemotePlayWindowKeywords ?? []).Where(k => !string.IsNullOrWhiteSpace(k))
             .Select(k => k.Trim()).ToList();

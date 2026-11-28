@@ -39,7 +39,65 @@ public partial class SettingsView : UserControl
         StartupSwitch.IsChecked = Set.StartWithWindows;
         UpdateSwitch.IsChecked = Set.CheckUpdatesOnStart;
         KeywordsBox.Text = string.Join(", ", Set.RemotePlayWindowKeywords);
+
+        CarSwitch.IsChecked = Set.AutoVehicle;
+        CarKeyButton.Content = InputKeys.Display(Set.VehicleToggleKey);
+        FootBox.ItemsSource = null;
+        FootBox.ItemsSource = Set.Profiles;
+        FootBox.SelectedIndex = Set.ProfileIndex(Set.OnFootProfileName);
+        CarBox.ItemsSource = null;
+        CarBox.ItemsSource = Set.Profiles;
+        CarBox.SelectedIndex = Set.ProfileIndex(Set.VehicleProfileName);
+        Countdown.Value = Set.CountdownSeconds;
+        OverlaySwitch.IsChecked = Set.ShowOverlay;
+        RequireSwitch.IsChecked = Set.RequireRemotePlay;
+        EmergencyKeyButton.Content = InputKeys.Display(Set.EmergencyKey);
+        ChiakiPathBox.Text = Set.ChiakiPath;
+        Ps5AddressBox.Text = Set.Ps5Address;
         _loading = false;
+    }
+
+    private void Car_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        Set.AutoVehicle = CarSwitch.IsChecked == true;
+        if (FootBox.SelectedItem is Profile f) Set.OnFootProfileName = f.Name;
+        if (CarBox.SelectedItem is Profile c) Set.VehicleProfileName = c.Name;
+        S.Changed();
+        S.NotifyProfilesChanged();
+    }
+
+    private async void CarKey_Click(object sender, RoutedEventArgs e) =>
+        await CaptureHotkey(CarKeyButton, k => Set.VehicleToggleKey = k, () => Set.ToggleKey, allowMouse: true);
+
+    private async void EmergencyKey_Click(object sender, RoutedEventArgs e) =>
+        await CaptureHotkey(EmergencyKeyButton, k => Set.EmergencyKey = k, () => Set.ToggleKey);
+
+    private void Countdown_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_loading) return;
+        Set.CountdownSeconds = (int)Math.Round(Countdown.Value);
+        S.Changed();
+    }
+
+    private void ChiakiPath_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_loading) return;
+        Set.ChiakiPath = ChiakiPathBox.Text.Trim().Trim('"');
+        S.Changed();
+    }
+
+    private void Ps5Address_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_loading) return;
+        Set.Ps5Address = Ps5AddressBox.Text.Trim();
+        S.Changed();
+    }
+
+    private void BrowseChiaki_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new OpenFileDialog { Filter = "chiaki-ng|chiaki*.exe|Programlar|*.exe" };
+        if (dlg.ShowDialog() == true) ChiakiPathBox.Text = dlg.FileName;
     }
 
     private async void ToggleKey_Click(object sender, RoutedEventArgs e) =>
@@ -48,7 +106,8 @@ public partial class SettingsView : UserControl
     private async void ProfileKey_Click(object sender, RoutedEventArgs e) =>
         await CaptureHotkey(ProfileKeyButton, k => Set.ProfileKey = k, () => Set.ToggleKey);
 
-    private async Task CaptureHotkey(Wpf.Ui.Controls.Button button, Action<string> assign, Func<string> other)
+    private async Task CaptureHotkey(Wpf.Ui.Controls.Button button, Action<string> assign, Func<string> other,
+        bool allowMouse = false)
     {
         button.Content = "Tuşa bas...";
         button.Appearance = ControlAppearance.Primary;
@@ -58,7 +117,7 @@ public partial class SettingsView : UserControl
         {
             if (key == other())
                 MessageBox.Show("Bu tuş zaten diğer kısayolda kullanılıyor.", "Padless");
-            else if (key is InputKeys.LMB or InputKeys.RMB)
+            else if (!allowMouse && key is InputKeys.LMB or InputKeys.RMB)
                 MessageBox.Show("Sol/sağ tık kısayol olamaz, yoksa PC'de tıklayamazsın.", "Padless");
             else
             {
@@ -91,6 +150,8 @@ public partial class SettingsView : UserControl
         Set.AutoFocusRemotePlay = FocusSwitch.IsChecked == true;
         Set.Sounds = SoundSwitch.IsChecked == true;
         Set.CheckUpdatesOnStart = UpdateSwitch.IsChecked == true;
+        Set.ShowOverlay = OverlaySwitch.IsChecked == true;
+        Set.RequireRemotePlay = RequireSwitch.IsChecked == true;
         bool startup = StartupSwitch.IsChecked == true;
         if (startup != Set.StartWithWindows)
         {

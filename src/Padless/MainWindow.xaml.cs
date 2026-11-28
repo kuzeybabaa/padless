@@ -64,6 +64,7 @@ public partial class MainWindow : FluentWindow
                 _updateItem.Badge = S.UpdateAvailable;
         };
         S.ProfilesChanged += RefreshSide;
+        S.Play.PropertyChanged += (_, _) => RefreshSide();
         RefreshSide();
     }
 
@@ -82,11 +83,11 @@ public partial class MainWindow : FluentWindow
     {
         bool on = S.IsActive;
         SideDot.Fill = (Brush)FindResource(on ? "PadOn" : "PadOff");
-        SideStatus.Text = on ? "AÇIK" : "KAPALI";
+        SideStatus.Text = on ? "AÇIK" : S.Play.IsBusy ? "HAZIRLANIYOR" : "KAPALI";
         SideProfile.Text = $"Profil: {S.Settings.CurrentProfile.Name}   •   {S.Settings.ToggleKey} ile aç/kapat";
-        SideToggle.Content = on ? "Durdur" : "Başlat";
-        SideToggle.Icon = new SymbolIcon(on ? SymbolRegular.Stop24 : SymbolRegular.Play24);
-        SideToggle.Appearance = on ? ControlAppearance.Danger : ControlAppearance.Primary;
+        SideToggle.Content = on || S.Play.IsBusy ? "Durdur" : "Oyna";
+        SideToggle.Icon = new SymbolIcon(on || S.Play.IsBusy ? SymbolRegular.Stop24 : SymbolRegular.Play24);
+        SideToggle.Appearance = on || S.Play.IsBusy ? ControlAppearance.Danger : ControlAppearance.Primary;
     }
 
     private void SideToggle_Click(object sender, RoutedEventArgs e) => S.Toggle();
@@ -101,7 +102,7 @@ public partial class MainWindow : FluentWindow
         {
             Nav.SelectedIndex = i;
             await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
-            await Task.Delay(400);
+            await Task.Delay(i == 0 ? 2500 : 400);
             await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
             Root.UpdateLayout();
             var dpi = VisualTreeHelper.GetDpi(Root);
@@ -113,5 +114,21 @@ public partial class MainWindow : FluentWindow
             await using var f = File.Create(Path.Combine(dir, $"{i}_{_items[i].Title}.png"));
             enc.Save(f);
         }
+
+        // ekran şeridi
+        var ov = new OverlayWindow { Left = -4000, Top = -4000 };
+        ov.ShowMessage("PADLESS AÇIK · 🚗 Araç", "F8 = PC'ye dön   ·   Esc tuşunu 2 sn basılı tut = acil çıkış", OverlayWindow.Green);
+        await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        await Task.Delay(300);
+        if (ov.Content is FrameworkElement fe)
+        {
+            var b = new RenderTargetBitmap((int)(fe.ActualWidth + 40), (int)(fe.ActualHeight + 40), 96, 96, PixelFormats.Pbgra32);
+            b.Render(fe);
+            var e2 = new PngBitmapEncoder();
+            e2.Frames.Add(BitmapFrame.Create(b));
+            await using var f2 = File.Create(Path.Combine(dir, "overlay.png"));
+            e2.Save(f2);
+        }
+        ov.Close();
     }
 }

@@ -3,8 +3,20 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
              xmlns:v="clr-namespace:Padless.Views">
+    <UserControl.Resources>
+        <Style x:Key="RowTitle" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontSize" Value="14.5" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        </Style>
+        <Style x:Key="RowBorder" TargetType="Border">
+            <Setter Property="Padding" Value="0,12" />
+            <Setter Property="BorderBrush" Value="{StaticResource PadPanelBorder}" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+        </Style>
+    </UserControl.Resources>
     <StackPanel>
-        <ui:InfoBar x:Name="NoticeBar" Title="Dikkat" IsClosable="True" Severity="Warning" Margin="0,0,0,14" />
+        <ui:InfoBar x:Name="NoticeBar" Title="Bilgi" IsClosable="True" Severity="Warning" Margin="0,0,0,14" />
 
         <!-- büyük durum kartı -->
         <Border CornerRadius="16" Padding="28,24" Margin="0,0,0,16" Background="{StaticResource PadGradient}">
@@ -15,81 +27,120 @@
                 </Grid.ColumnDefinitions>
                 <StackPanel>
                     <StackPanel Orientation="Horizontal">
-                        <Border x:Name="StatusDotBorder" Width="18" Height="18" CornerRadius="9" Background="White"
-                                VerticalAlignment="Center">
+                        <Border Width="18" Height="18" CornerRadius="9" Background="White" VerticalAlignment="Center">
                             <Ellipse x:Name="StatusDot" Width="12" Height="12" Fill="{StaticResource PadOff}" />
                         </Border>
                         <TextBlock x:Name="StatusText" Text="KAPALI" FontSize="34" FontWeight="Bold" Foreground="White"
                                    Margin="14,0,0,0" />
                     </StackPanel>
                     <TextBlock x:Name="StatusHint" Margin="0,8,0,0" FontSize="14.5" Foreground="#EEFFFFFF" TextWrapping="Wrap"
-                               Text="F8'e basınca klavye ve mouse PS5'e gider." />
+                               MaxWidth="560" HorizontalAlignment="Left" />
                     <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
                         <TextBlock Text="Profil" Foreground="White" VerticalAlignment="Center" FontWeight="SemiBold" />
-                        <ComboBox x:Name="ProfileBox" Width="220" Margin="12,0,0,0" DisplayMemberPath="Name"
+                        <ComboBox x:Name="ProfileBox" Width="200" Margin="12,0,0,0" DisplayMemberPath="Name"
                                   SelectionChanged="ProfileBox_SelectionChanged" />
-                        <TextBlock x:Name="ProfileKeyHint" Text="(F9 ile değiştir)" Foreground="#DDFFFFFF"
-                                   VerticalAlignment="Center" Margin="12,0,0,0" />
+                        <TextBlock x:Name="ProfileKeyHint" Foreground="#DDFFFFFF" VerticalAlignment="Center" Margin="12,0,0,0" />
                     </StackPanel>
                 </StackPanel>
-                <ui:Button x:Name="BigToggle" Grid.Column="1" Width="190" Height="64" FontSize="20"
-                           Appearance="Light" Content="Başlat" Icon="{ui:SymbolIcon Play24}"
-                           VerticalAlignment="Center" Click="BigToggle_Click" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <ui:Button x:Name="PlayButton" Width="210" Height="72" FontSize="24" FontWeight="Bold"
+                               Appearance="Light" Content="OYNA" Icon="{ui:SymbolIcon Play24}" Click="Play_Click" />
+                    <ui:Button x:Name="CancelButton" Width="210" Margin="0,8,0,0" Content="İptal" Visibility="Collapsed"
+                               Click="Cancel_Click" />
+                </StackPanel>
             </Grid>
         </Border>
 
-        <!-- durum kontrolleri -->
-        <UniformGrid Columns="3" Margin="-7,0,-7,8">
-            <Border Style="{StaticResource Panel}" Margin="7,0,7,14">
-                <StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                        <ui:SymbolIcon Symbol="XboxController24" FontSize="22" />
-                        <TextBlock Text="Sanal kontrolcü" Style="{StaticResource SectionTitle}" Margin="10,0,0,0" />
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal">
-                        <Ellipse x:Name="DriverDot" Width="9" Height="9" Fill="{StaticResource PadOn}" />
-                        <TextBlock x:Name="DriverText" Margin="8,0,0,0" Text="..." Style="{StaticResource Hint}" />
-                    </StackPanel>
-                    <StackPanel x:Name="DriverActions" Orientation="Horizontal" Margin="0,12,0,0">
-                        <ui:Button Content="Sürücüyü kur" Appearance="Primary" Click="InstallDriver_Click" />
-                        <ui:Button Content="Tekrar dene" Margin="8,0,0,0" Click="RetryDriver_Click" />
-                    </StackPanel>
-                </StackPanel>
-            </Border>
-            <Border Style="{StaticResource Panel}" Margin="7,0,7,14">
-                <StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                        <ui:SymbolIcon Symbol="Window24" FontSize="22" />
-                        <TextBlock Text="Remote Play" Style="{StaticResource SectionTitle}" Margin="10,0,0,0" />
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal">
-                        <Ellipse x:Name="RpDot" Width="9" Height="9" Fill="{StaticResource PadOff}" />
-                        <TextBlock x:Name="RpText" Margin="8,0,0,0" Text="Aranıyor..." Style="{StaticResource Hint}"
-                                   MaxWidth="200" TextTrimming="CharacterEllipsis" />
-                    </StackPanel>
-                    <ui:Button x:Name="ChiakiButton" Content="chiaki-ng indir" Margin="0,12,0,0"
-                               Icon="{ui:SymbolIcon ArrowDownload24}" Click="Chiaki_Click" />
-                </StackPanel>
-            </Border>
-            <Border Style="{StaticResource Panel}" Margin="7,0,7,14">
-                <StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                        <ui:SymbolIcon Symbol="ArrowSync24" FontSize="22" />
-                        <TextBlock Text="Güncelleme" Style="{StaticResource SectionTitle}" Margin="10,0,0,0" />
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal">
-                        <Ellipse x:Name="UpdDot" Width="9" Height="9" Fill="{StaticResource PadOn}" />
-                        <TextBlock x:Name="UpdText" Margin="8,0,0,0" Text="Güncel" Style="{StaticResource Hint}" />
-                    </StackPanel>
-                    <ui:Button x:Name="UpdButton" Content="Güncellemeye git" Margin="0,12,0,0" Click="Upd_Click" />
-                </StackPanel>
-            </Border>
-        </UniformGrid>
+        <!-- hazırlık listesi -->
+        <Border Style="{StaticResource Panel}">
+            <StackPanel>
+                <Grid>
+                    <TextBlock Text="Hazırlık" Style="{StaticResource SectionTitle}" />
+                    <ui:Button HorizontalAlignment="Right" Content="Yenile" Icon="{ui:SymbolIcon ArrowSync24}"
+                               Appearance="Transparent" Click="Refresh_Click" />
+                </Grid>
+                <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,4"
+                           Text="Hepsi yeşilse OYNA'ya bas: Padless PS5'e bağlanır, geri sayım yapar ve klavye/mouse'u PS5'e verir." />
+
+                <Border Style="{StaticResource RowBorder}">
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="28" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <Ellipse x:Name="DriverDot" Width="11" Height="11" HorizontalAlignment="Left" />
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="Sanal kontrolcü sürücüsü (ViGEmBus)" Style="{StaticResource RowTitle}" />
+                            <TextBlock x:Name="DriverText" Style="{StaticResource Hint}" />
+                        </StackPanel>
+                        <StackPanel x:Name="DriverActions" Grid.Column="2" Orientation="Horizontal">
+                            <ui:Button Content="Kur" Appearance="Primary" Click="InstallDriver_Click" />
+                            <ui:Button Content="Tekrar dene" Margin="8,0,0,0" Click="RetryDriver_Click" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <Border Style="{StaticResource RowBorder}">
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="28" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <Ellipse x:Name="ChiakiDot" Width="11" Height="11" HorizontalAlignment="Left" />
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="chiaki-ng (Remote Play)" Style="{StaticResource RowTitle}" />
+                            <TextBlock x:Name="ChiakiText" Style="{StaticResource Hint}" />
+                            <ProgressBar x:Name="ChiakiProgress" Height="4" Maximum="1" Margin="0,6,40,0" Visibility="Collapsed" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal">
+                            <ui:Button x:Name="ChiakiInstall" Content="Otomatik kur" Appearance="Primary"
+                                       Icon="{ui:SymbolIcon ArrowDownload24}" Click="ChiakiInstall_Click" />
+                            <ui:Button x:Name="ChiakiOpen" Content="Aç" Margin="8,0,0,0" Click="ChiakiOpen_Click" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <Border Style="{StaticResource RowBorder}">
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="28" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <Ellipse x:Name="RegDot" Width="11" Height="11" HorizontalAlignment="Left" />
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="PS5 kaydı" Style="{StaticResource RowTitle}" />
+                            <TextBlock x:Name="RegText" Style="{StaticResource Hint}" />
+                        </StackPanel>
+                        <ui:Button x:Name="RegButton" Grid.Column="2" Content="chiaki-ng'de kaydet" Click="ChiakiOpen_Click"
+                                   ToolTip="Tek seferlik: PSN ile giriş yap ve PS5'teki 'Cihaz Bağla' kodunu gir" />
+                    </Grid>
+                </Border>
+
+                <Border Style="{StaticResource RowBorder}">
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="28" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <Ellipse x:Name="NetDot" Width="11" Height="11" HorizontalAlignment="Left" />
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="PS5 ağda" Style="{StaticResource RowTitle}" />
+                            <TextBlock x:Name="NetText" Style="{StaticResource Hint}" />
+                        </StackPanel>
+                        <ui:Button Grid.Column="2" Content="Tekrar ara" Click="Refresh_Click" />
+                    </Grid>
+                </Border>
+
+                <Border Style="{StaticResource RowBorder}" BorderThickness="0">
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="28" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <Ellipse x:Name="CarDot" Width="11" Height="11" HorizontalAlignment="Left" />
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="Otomatik araç algılama" Style="{StaticResource RowTitle}" />
+                            <TextBlock x:Name="CarText" Style="{StaticResource Hint}" />
+                        </StackPanel>
+                        <ui:ToggleSwitch x:Name="CarSwitch" Grid.Column="2" Click="CarSwitch_Click" />
+                    </Grid>
+                </Border>
+            </StackPanel>
+        </Border>
 
         <!-- canlı önizleme -->
         <Border Style="{StaticResource Panel}">
             <StackPanel>
-                <TextBlock Text="Canlı kontrolcü önizlemesi" Style="{StaticResource SectionTitle}" />
+                <Grid>
+                    <TextBlock Text="Canlı kontrolcü önizlemesi" Style="{StaticResource SectionTitle}" />
+                    <TextBlock x:Name="UpdText" HorizontalAlignment="Right" Style="{StaticResource Hint}" Cursor="Hand"
+                               MouseLeftButtonUp="Upd_Click" />
+                </Grid>
                 <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,12"
                            Text="Padless açıkken bastığın tuşlar burada yanar. PS5'e giden şey tam olarak budur." />
                 <v:PadPreview x:Name="Preview" HorizontalAlignment="Center" />

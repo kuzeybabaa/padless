@@ -26,7 +26,8 @@ Padless klavye ve mouse'u sanal bir DualShock 4'e çevirir, Remote Play de bu ko
 
 - **Düşük gecikme:** Tuşlar basıldığı an gönderilir. Sanal kontrolcü ~0,1 ms içinde güncellenir. Giriş ayrı, yüksek öncelikli bir thread'de yakalanır.
 - **Mouse → sağ analog:** Hassasiyet, eğri, ölü bölge telafisi ve yumuşatma ayarlanabilir. Canlı tepki grafiği vardır.
-- **Profiller:** Yaya ve araç için ayrı tuş düzenleri var. Oyun içinde **F9** ile geçilir.
+- **Otomatik araç algılama:** Araca binip inince yaya ve araç profilleri arasında kendisi geçer. Elle değiştirmek için **F9**.
+- **Tek tuşla oyna:** chiaki-ng'yi açar, PS5'e bağlanır, geri sayar. chiaki-ng kapanırsa kendiliğinden durur.
 - **Her şey arayüzden ayarlanır:** Tuş atamak için tıklayıp yeni tuşa basman yeterli. Turbo, yürüme ve kısayollar da arayüzde.
 - **Sesli bildirim:** Monitör PS5'teyken açıldı/kapandı bilgisini bip sesiyle verir.
 - **Otomatik güncelleme:** Yeni sürüm çıkınca uygulama içinden tek tıkla kurulur.
@@ -41,12 +42,14 @@ Padless klavye ve mouse'u sanal bir DualShock 4'e çevirir, Remote Play de bu ko
 
 ## Kullanım
 
-1. Padless'ı aç, ardından chiaki-ng ile PS5'e bağlan.
-2. **F8** → yükselen iki bip duyarsın, klavye ve mouse artık PS5'e gidiyor.
-3. Monitörün girişini PS5'e (HDMI) çevir ve oyna.
-4. Bitince **F8** → klavye ve mouse PC'ye döner.
+1. Padless'ı aç, **OYNA**'ya bas. Padless chiaki-ng'yi kendisi açar, PS5'e bağlanır ve 3 saniye geri sayar.
+2. Geri sayım biterken monitörün girişini PS5'e (HDMI) çevir ve oyna.
+3. Araca binip inince (F) Padless araç ve yaya profilleri arasında **kendisi** geçer.
+4. PC'ye dönmek için **F8**'e bas. Acil durumda **Esc tuşunu 2 saniye basılı tut**.
 
-Ayrıntılar uygulamadaki **Nasıl Kullanılır** sayfasında.
+Padless açıkken PC ekranının üstünde bir durum şeridi görünür:
+
+![Durum şeridi](docs/screenshots/overlay.png)
 
 | Tuşlar | Mouse |
 |---|---|

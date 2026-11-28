@@ -176,6 +176,9 @@ public partial class BindingsView : UserControl
         if (_updating) return;
         var name = NameBox.Text.Trim();
         if (name.Length == 0) return;
+        var set = S.Settings;
+        if (string.Equals(set.OnFootProfileName, Current.Name, StringComparison.OrdinalIgnoreCase)) set.OnFootProfileName = name;
+        if (string.Equals(set.VehicleProfileName, Current.Name, StringComparison.OrdinalIgnoreCase)) set.VehicleProfileName = name;
         Current.Name = name;
         S.Changed();
         CountText.Text = $"{Current.Bindings.Count} tuş — {Current.Name}";

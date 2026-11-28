@@ -30,6 +30,79 @@
 
         <Border Style="{StaticResource Panel}">
             <StackPanel>
+                <TextBlock Text="Otomatik araç algılama" Style="{StaticResource SectionTitle}" />
+                <ui:ToggleSwitch x:Name="CarSwitch" Margin="0,0,0,4" Content="Araca binip inince profili otomatik değiştir"
+                                 Click="Car_Changed" />
+                <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,12"
+                           Text="GTA'da araca binmek ve inmek aynı tuştur (△). Padless bu tuşa her bastığında yaya ↔ araç profiline geçer ve sesle söyler (araca bin: alçak→tiz, in: tiz→alçak). Yakında araç yokken basarsan F9 ile düzeltebilirsin." />
+                <Grid Margin="0,0,0,10">
+                    <TextBlock Text="Bin / in tuşu" FontWeight="SemiBold" VerticalAlignment="Center"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                    <ui:Button x:Name="CarKeyButton" HorizontalAlignment="Right" MinWidth="150" FontWeight="SemiBold"
+                               Icon="{ui:SymbolIcon Keyboard24}" Click="CarKey_Click" />
+                </Grid>
+                <Grid Margin="0,0,0,10">
+                    <TextBlock Text="Yaya profili" FontWeight="SemiBold" VerticalAlignment="Center"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                    <ComboBox x:Name="FootBox" HorizontalAlignment="Right" Width="200" DisplayMemberPath="Name"
+                              SelectionChanged="Car_Changed" />
+                </Grid>
+                <Grid>
+                    <TextBlock Text="Araç profili" FontWeight="SemiBold" VerticalAlignment="Center"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                    <ComboBox x:Name="CarBox" HorizontalAlignment="Right" Width="200" DisplayMemberPath="Name"
+                              SelectionChanged="Car_Changed" />
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Panel}">
+            <StackPanel>
+                <TextBlock Text="OYNA ve güvenlik" Style="{StaticResource SectionTitle}" />
+                <Grid Margin="0,0,0,2">
+                    <TextBlock Text="Geri sayım" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                    <TextBlock HorizontalAlignment="Right" FontWeight="SemiBold" Foreground="{StaticResource PadAccent2}"
+                               Text="{Binding Value, ElementName=Countdown, StringFormat={}{0:0} sn}" />
+                </Grid>
+                <Slider x:Name="Countdown" Minimum="0" Maximum="10" IsSnapToTickEnabled="True" TickFrequency="1"
+                        ValueChanged="Countdown_ValueChanged" />
+                <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,12"
+                           Text="OYNA'ya bastıktan sonra klavye/mouse PS5'e geçmeden önce beklenen süre (monitör girişini değiştirmek için)." />
+                <ui:ToggleSwitch x:Name="OverlaySwitch" Margin="0,0,0,4" Content="Ekranın üstünde durum şeridi göster" Click="Switch_Click" />
+                <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,12"
+                           Text="Açıkken PC ekranında &quot;PADLESS AÇIK · F8 = PC'ye dön&quot; yazar; tıklamayı engellemez." />
+                <ui:ToggleSwitch x:Name="RequireSwitch" Margin="0,0,0,4" Content="Remote Play açık değilse başlatma (önerilir)"
+                                 Click="Switch_Click" />
+                <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,12"
+                           Text="Kapatırsan Padless, chiaki-ng olmadan da klavye/mouse'u kilitleyebilir (sadece test için)." />
+                <Grid>
+                    <StackPanel>
+                        <TextBlock Text="Acil çıkış tuşu" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                        <TextBlock Style="{StaticResource Hint}" Text="2 saniye basılı tutunca Padless her durumda durur." />
+                    </StackPanel>
+                    <ui:Button x:Name="EmergencyKeyButton" HorizontalAlignment="Right" MinWidth="150" FontWeight="SemiBold"
+                               Icon="{ui:SymbolIcon Keyboard24}" Click="EmergencyKey_Click" />
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Panel}">
+            <StackPanel>
+                <TextBlock Text="chiaki-ng ve PS5" Style="{StaticResource SectionTitle}" />
+                <TextBlock Text="chiaki.exe konumu" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                <Grid Margin="0,6,0,12">
+                    <ui:TextBox x:Name="ChiakiPathBox" Margin="0,0,110,0" PlaceholderText="Boş bırak: otomatik bulunur"
+                                TextChanged="ChiakiPath_TextChanged" />
+                    <ui:Button HorizontalAlignment="Right" Width="100" Content="Seç..." Click="BrowseChiaki_Click" />
+                </Grid>
+                <TextBlock Text="PS5 IP adresi" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                <ui:TextBox x:Name="Ps5AddressBox" Margin="0,6,0,4" PlaceholderText="Boş bırak: chiaki-ng'den / ağdan otomatik bulunur"
+                            TextChanged="Ps5Address_TextChanged" />
+            </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Panel}">
+            <StackPanel>
                 <TextBlock Text="Performans" Style="{StaticResource SectionTitle}" />
                 <Grid Margin="0,0,0,14">
                     <StackPanel>

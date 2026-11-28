@@ -18,7 +18,9 @@ public sealed unsafe class InputEngine : IDisposable
 {
     private sealed record Snapshot(
         Dictionary<string, List<KeyBinding>> Binds, MouseSettings Mouse, string ToggleKey, string ProfileKey,
-        string[] Keywords, int TickHz, double WalkScale, bool DisableAccel, bool AutoFocus);
+        string[] Keywords, int TickHz, double WalkScale, bool DisableAccel, bool AutoFocus,
+        bool RequireRemotePlay, bool AutoVehicle, string VehicleKey, int OnFootIdx, int VehicleIdx,
+        string EmergencyKey);
 
     private readonly AppSettings _settings;
     private readonly ControllerOutput _output;
@@ -47,11 +49,14 @@ public sealed unsafe class InputEngine : IDisposable
     public event Action<int>? ProfileCycled;
     public event Action<string>? KeyCaptured;
     public event Action<string>? Notice;
+    /// <summary>Açma isteği reddedildi (ör. Remote Play açık değil).</summary>
+    public event Action<string>? ActivationRefused;
 
     public bool IsActive => _active;
     public bool IsCapturing => _capturing;
     public PadState LastState => (PadState)_lastState;
     public ControllerOutput Output => _output;
+    public Beeper Sound => _beeper;
 
     public InputEngine(AppSettings settings, ControllerOutput output)
     {
@@ -109,7 +114,8 @@ public sealed unsafe class InputEngine : IDisposable
         _beeper.Enabled = s.Sounds;
         _snap = new Snapshot(PadMapper.IndexBindings(prof), prof.Mouse, s.ToggleKey, s.ProfileKey,
             s.RemotePlayWindowKeywords.ToArray(), s.TickHz, s.WalkScale, s.DisableMouseAcceleration,
-            s.AutoFocusRemotePlay);
+            s.AutoFocusRemotePlay, s.RequireRemotePlay, s.AutoVehicle, s.VehicleToggleKey,
+            s.ProfileIndex(s.OnFootProfileName), s.ProfileIndex(s.VehicleProfileName), s.EmergencyKey);
         if (_active)
         {
             if (s.DisableMouseAcceleration) _accel.Disable();
@@ -126,7 +132,13 @@ public sealed unsafe class InputEngine : IDisposable
         if (on && !_output.IsConnected)
         {
             _beeper.Warn();
-            Notice?.Invoke("Sanal kontrolcü bağlı değil. Önce ViGEmBus sürücüsünü kurun (Ana Sayfa).");
+            Refuse("Sanal kontrolcü bağlı değil. Önce ViGEmBus sürücüsünü kurun (Ana Sayfa).");
+            return;
+        }
+        if (on && _snap.RequireRemotePlay && RemotePlayWindow.Find(_snap.Keywords).Hwnd == 0)
+        {
+            // Remote Play yokken klavye/mouse'u kilitlemek kullanıcıyı PC'de mahsur bırakır.
+            Refuse("Remote Play (chiaki-ng) açık değil, o yüzden başlatılmadı. Ana Sayfa'daki OYNA düğmesi her şeyi senin için açar.");
             return;
         }
         lock (_lock)
@@ -183,6 +195,16 @@ public sealed unsafe class InputEngine : IDisposable
         });
     }
 
+    private void Refuse(string msg)
+    {
+        _beeper.Warn();
+        ThreadPool.QueueUserWorkItem(_ =>
+        {
+            Notice?.Invoke(msg);
+            ActivationRefused?.Invoke(msg);
+        });
+    }
+
     public void BeginCapture() => _capturing = true;
     public void CancelCapture() => _capturing = false;
 
@@ -204,11 +226,28 @@ public sealed unsafe class InputEngine : IDisposable
     {
         var s = _settings;
         if (s.Profiles.Count == 0) return;
-        s.ActiveProfile = (s.ActiveProfile + 1) % s.Profiles.Count;
+        SwitchProfile((s.ActiveProfile + 1) % s.Profiles.Count);
+        _beeper.Profile(s.ActiveProfile);
+    }
+
+    private void SwitchProfile(int idx)
+    {
+        var s = _settings;
+        if (idx < 0 || idx >= s.Profiles.Count) return;
+        s.ActiveProfile = idx;
         ApplySettings();
-        int idx = s.ActiveProfile;
-        _beeper.Profile(idx);
         ThreadPool.QueueUserWorkItem(_ => ProfileCycled?.Invoke(idx));
+    }
+
+    /// <summary>Araca bin/in tuşuna yeni basıldığında yaya ↔ araç profilini değiştirir.</summary>
+    private void OnNewPress(string name)
+    {
+        var snap = _snap;
+        if (!snap.AutoVehicle || name != snap.VehicleKey) return;
+        int next = VehicleSwitch.Next(_settings.ActiveProfile, snap.OnFootIdx, snap.VehicleIdx);
+        if (next < 0) return;
+        SwitchProfile(next);
+        _beeper.Vehicle(next == snap.VehicleIdx);
     }
 
     // ------------------------------------------------------------------ hook'lar
@@ -240,12 +279,14 @@ public sealed unsafe class InputEngine : IDisposable
 
     private void SetInput(string name, bool down)
     {
+        bool fresh = false;
         lock (_lock)
         {
-            if (down) _pressed.TryAdd(name, Now());
+            if (down) fresh = _pressed.TryAdd(name, Now());
             else _pressed.Remove(name);
         }
         _signal.Set();
+        if (fresh) OnNewPress(name);
     }
 
     private nint KbProc(int nCode, nint wParam, nint lParam)
@@ -400,6 +441,11 @@ public sealed unsafe class InputEngine : IDisposable
                                 _wheelUntil.Remove(k);
                                 _pressed.Remove(k);
                             }
+                        }
+                        if (_pressed.TryGetValue(snap.EmergencyKey, out var heldSince) && now - heldSince > 2.0)
+                        {
+                            _pressed.Remove(snap.EmergencyKey);
+                            ThreadPool.QueueUserWorkItem(_ => SetActive(false));
                         }
                         PadMapper.ActiveActions(_pressed, snap.Binds, now, acts);
                         v = _mouse.Velocity(now, snap.Mouse.SmoothingMs / 1000.0);

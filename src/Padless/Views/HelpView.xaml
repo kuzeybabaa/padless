@@ -67,13 +67,14 @@
                 <Grid.ColumnDefinitions><ColumnDefinition Width="50" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                 <Border Style="{StaticResource StepNum}"><TextBlock Text="3" Style="{StaticResource StepNumText}" /></Border>
                 <StackPanel Grid.Column="1">
-                    <TextBlock Text="Her oynayışta" Style="{StaticResource SectionTitle}" />
+                    <TextBlock Text="Her oynayışta (tek tuş)" Style="{StaticResource SectionTitle}" />
                     <TextBlock Style="{StaticResource Body}">
-                        1. Padless'ı aç (Ana Sayfa'da her şey yeşil olmalı).<LineBreak />
-                        2. chiaki-ng'yi aç ve PS5'e bağlan.<LineBreak />
-                        3. <Bold>F8</Bold>'e bas → yükselen iki bip = açıldı. Padless Remote Play penceresini kendisi öne getirir.<LineBreak />
-                        4. Monitörün girişini <Bold>PS5 (HDMI)</Bold>'e çevir ve oyna.<LineBreak />
-                        5. Bitince yine <Bold>F8</Bold> → alçalan iki bip = klavye/mouse PC'ye döndü.
+                        1. Padless'ı aç ve <Bold>OYNA</Bold>'ya bas. Padless chiaki-ng'yi kendisi açar, PS5'e bağlanır ve 3 saniye geri sayar.<LineBreak />
+                        2. Geri sayım biterken monitörün girişini <Bold>PS5 (HDMI)</Bold>'e çevir — artık klavye ve mouse PS5'te.<LineBreak />
+                        3. Araca binince (F) Padless araç profiline, inince yaya profiline <Bold>kendisi</Bold> geçer.<LineBreak />
+                        4. PC'ye dönmek için <Bold>F8</Bold>. Acil durumda <Bold>Esc tuşunu 2 saniye basılı tut</Bold>.<LineBreak />
+                        Mouse'un "donması" normaldir: Padless açıkken imleç yerinde kilitlenir ve tüm hareket PS5'e gider.
+                        PC ekranının üstündeki şerit bunu gösterir. chiaki-ng kapanırsa Padless kendiliğinden durur.
                     </TextBlock>
                 </StackPanel>
             </Grid>

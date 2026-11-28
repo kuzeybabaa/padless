@@ -63,7 +63,7 @@
                                        Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                         </StackPanel>
                         <TextBlock x:Name="SideProfile" Text="Profil: Yaya" Margin="0,6,0,10" Style="{StaticResource Hint}" />
-                        <ui:Button x:Name="SideToggle" Content="Başlat" HorizontalAlignment="Stretch"
+                        <ui:Button x:Name="SideToggle" Content="Oyna" HorizontalAlignment="Stretch"
                                    Appearance="Primary" Icon="{ui:SymbolIcon Play24}" Click="SideToggle_Click" />
                     </StackPanel>
                 </Border>

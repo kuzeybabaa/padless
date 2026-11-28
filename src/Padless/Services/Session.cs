@@ -1,0 +1,280 @@
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+using System.Windows;
+using System.Windows.Threading;
+using Padless.Core;
+using Padless.Engine;
+using Padless.Views;
+
+namespace Padless.Services;
+
+/// <summary>Bir hazırlık adımının durumu (Ana Sayfa'daki kontrol listesi).</summary>
+public enum StepState { Ok, Missing, Working, Unknown }
+
+/// <summary>
+/// "OYNA" akışı: sürücü → chiaki-ng → PS5'e bağlan → geri sayım → klavye/mouse PS5'e.
+/// Ayrıca ekran şeridini (overlay) ve güvenlik bekçisini yönetir.
+/// </summary>
+public sealed class Session : INotifyPropertyChanged
+{
+    private readonly AppState _s;
+    private OverlayWindow? _overlay;
+    private readonly DispatcherTimer _watchdog = new() { Interval = TimeSpan.FromMilliseconds(500) };
+    private DateTime _lastRefocus = DateTime.MinValue;
+    private CancellationTokenSource? _playCts;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    // ---- hazırlık durumu
+    public StepState DriverState { get; private set; } = StepState.Unknown;
+    public StepState ChiakiState { get; private set; } = StepState.Unknown;
+    public StepState Ps5RegisteredState { get; private set; } = StepState.Unknown;
+    public StepState Ps5NetworkState { get; private set; } = StepState.Unknown;
+    public string ChiakiText { get; private set; } = "";
+    public string Ps5RegisteredText { get; private set; } = "";
+    public string Ps5NetworkText { get; private set; } = "";
+    public string? ChiakiExe { get; private set; }
+    public string? Ps5Nickname { get; private set; }
+    public string? Ps5Host { get; private set; }
+    public bool Ps5Awake { get; private set; }
+
+    /// <summary>OYNA akışının o anki adımı (boşsa çalışmıyor).</summary>
+    public string Busy { get; private set; } = "";
+    public bool IsBusy => Busy.Length > 0;
+
+    public Session(AppState s)
+    {
+        _s = s;
+        _watchdog.Tick += (_, _) => Watch();
+        _watchdog.Start();
+        s.Engine.ActiveChanged += on => Ui(() => OnActiveChanged(on));
+        s.Engine.ProfileCycled += _ => Ui(OnProfileChanged);
+        s.Engine.ActivationRefused += msg => Ui(() =>
+            Overlay()?.ShowMessage("Başlatılmadı", msg, OverlayWindow.Red, 5000));
+    }
+
+    private static void Ui(Action a) => Application.Current?.Dispatcher.BeginInvoke(a);
+
+    private OverlayWindow? Overlay()
+    {
+        if (!_s.Settings.ShowOverlay || !_s.HooksEnabled) return null;
+        return _overlay ??= new OverlayWindow();
+    }
+
+    // ------------------------------------------------------------------ hazırlık
+    public async Task RefreshAsync(bool scanNetwork = true)
+    {
+        DriverState = _s.Output.IsConnected ? StepState.Ok : StepState.Missing;
+
+        ChiakiExe = Chiaki.FindExe(_s.Settings.ChiakiPath);
+        ChiakiState = ChiakiExe is null ? StepState.Missing : StepState.Ok;
+        ChiakiText = ChiakiExe is null ? "Kurulu değil" : "Kurulu";
+
+        var cfg = Chiaki.ReadConfig();
+        Ps5Nickname = cfg.RegisteredNicknames.FirstOrDefault();
+        Ps5RegisteredState = Ps5Nickname is null ? StepState.Missing : StepState.Ok;
+        Ps5RegisteredText = Ps5Nickname is null
+            ? "chiaki-ng'de henüz kayıtlı PS5 yok"
+            : $"Kayıtlı: {Ps5Nickname}";
+
+        var manual = string.IsNullOrWhiteSpace(_s.Settings.Ps5Address)
+            ? cfg.ManualHosts.ToList()
+            : [_s.Settings.Ps5Address];
+        Ps5Host = manual.FirstOrDefault() ?? Ps5Host;
+        Notify();
+
+        if (!scanNetwork) return;
+        Ps5NetworkState = StepState.Working;
+        Ps5NetworkText = "Ağda aranıyor...";
+        Notify();
+        var found = await Ps5Discovery.FindAsync(manual);
+        var ps5 = found.FirstOrDefault(f => manual.Contains(f.Address)) ?? found.FirstOrDefault();
+        if (ps5 is not null)
+        {
+            Ps5Host = ps5.Address;
+            Ps5Awake = ps5.Awake;
+            Ps5NetworkState = ps5.Awake ? StepState.Ok : StepState.Missing;
+            Ps5NetworkText = ps5.Awake
+                ? $"Açık — {ps5.Address}"
+                : $"Uyku modunda — {ps5.Address}. PS5'i aç (ya da chiaki-ng'den uyandır).";
+        }
+        else
+        {
+            Ps5Awake = false;
+            Ps5NetworkState = StepState.Missing;
+            Ps5NetworkText = Ps5Host is null
+                ? "Bulunamadı. PS5 açık ve aynı ağda mı?"
+                : $"Yanıt vermiyor ({Ps5Host}). PS5 açık mı?";
+        }
+        Notify();
+    }
+
+    public bool AllReady =>
+        DriverState == StepState.Ok && ChiakiState == StepState.Ok && Ps5RegisteredState == StepState.Ok;
+
+    // ------------------------------------------------------------------ OYNA
+    /// <summary>Tek düğmeyle her şeyi açar ve klavye/mouse'u PS5'e verir.</summary>
+    public async Task PlayAsync()
+    {
+        if (_s.Engine.IsActive || IsBusy) return;
+        _playCts = new CancellationTokenSource();
+        var ct = _playCts.Token;
+        try
+        {
+            // 1) sürücü
+            if (!_s.Output.IsConnected && !_s.RetryDriver())
+            {
+                Fail("Sanal kontrolcü sürücüsü (ViGEmBus) yok. Kurulum açılıyor; bitince bilgisayarı yeniden başlat.");
+                _s.InstallDriver();
+                return;
+            }
+
+            var keywords = _s.Settings.RemotePlayWindowKeywords;
+            if (RemotePlayWindow.Find(keywords).Hwnd == 0)
+            {
+                // 2) chiaki-ng
+                SetBusy("Hazırlık kontrol ediliyor...");
+                await RefreshAsync();
+                if (ChiakiExe is null)
+                {
+                    Fail("chiaki-ng kurulu değil. Ana Sayfa'daki \"chiaki-ng'yi kur\" düğmesine bas.");
+                    return;
+                }
+                if (Ps5Nickname is null)
+                {
+                    Chiaki.StartGui(ChiakiExe);
+                    Fail("chiaki-ng açıldı. PS5'ini bir kez kaydet (PSN ile giriş + PS5'teki Cihaz Bağla kodu), sonra tekrar OYNA'ya bas.");
+                    return;
+                }
+                if (Ps5Host is null)
+                {
+                    Chiaki.StartGui(ChiakiExe);
+                    Fail("PS5 ağda bulunamadı. PS5'in açık olduğundan emin ol; chiaki-ng'den elle de bağlanabilirsin.");
+                    return;
+                }
+
+                // 3) PS5'e bağlan
+                SetBusy($"PS5'e bağlanılıyor ({Ps5Host})...");
+                Overlay()?.ShowMessage("PS5'e bağlanılıyor…", $"{Ps5Nickname} · {Ps5Host}", OverlayWindow.Amber);
+                Chiaki.StartStream(ChiakiExe, Ps5Nickname, Ps5Host);
+                var until = DateTime.Now.AddSeconds(30);
+                while (RemotePlayWindow.Find(keywords).Hwnd == 0)
+                {
+                    if (DateTime.Now > until)
+                    {
+                        Fail("chiaki-ng 30 saniyede açılmadı. PS5 açık mı? chiaki-ng'yi elle açıp bağlanmayı dene.");
+                        return;
+                    }
+                    await Task.Delay(300, ct);
+                }
+                await Task.Delay(1500, ct); // yayının oturması için
+            }
+
+            // 4) geri sayım
+            int n = Math.Clamp(_s.Settings.CountdownSeconds, 0, 10);
+            for (int i = n; i > 0; i--)
+            {
+                if (_s.Engine.IsActive) break; // kullanıcı F8'le erken açtı
+                SetBusy($"{i} saniye sonra klavye ve mouse PS5'e geçiyor...");
+                Overlay()?.ShowMessage($"{i}…", $"Klavye ve mouse PS5'e geçiyor · sonra {_s.Settings.ToggleKey} ile PC'ye dönersin",
+                    OverlayWindow.Purple);
+                _s.Engine.Sound.Tick();
+                await Task.Delay(1000, ct);
+            }
+
+            // 5) Remote Play'i öne getir ve aç
+            var (hwnd, _) = RemotePlayWindow.Find(keywords);
+            if (hwnd == 0)
+            {
+                Fail("Remote Play penceresi kapandı.");
+                return;
+            }
+            RemotePlayWindow.Focus(hwnd);
+            await Task.Delay(80, ct);
+            if (!_s.Engine.IsActive) _s.Engine.SetActive(true);
+        }
+        catch (OperationCanceledException)
+        {
+            Overlay()?.ShowMessage("İptal edildi", "", OverlayWindow.Red, 2000);
+        }
+        catch (Exception e)
+        {
+            Log.Write("OYNA akışı: " + e);
+            Fail("Bir şeyler ters gitti: " + e.Message);
+        }
+        finally
+        {
+            SetBusy("");
+        }
+    }
+
+    public void CancelPlay() => _playCts?.Cancel();
+
+    /// <summary>Klavye/mouse'u PC'ye geri verir (bağlantı açık kalır).</summary>
+    public void Stop()
+    {
+        CancelPlay();
+        _s.Engine.SetActive(false);
+    }
+
+    private void Fail(string msg)
+    {
+        _s.RaiseNotice(msg);
+        Overlay()?.ShowMessage("Başlatılamadı", msg, OverlayWindow.Red, 6000);
+        _s.Engine.Sound.Warn();
+    }
+
+    private void SetBusy(string text)
+    {
+        Busy = text;
+        Notify();
+    }
+
+    // ------------------------------------------------------------------ bekçi ve şerit
+    private void Watch()
+    {
+        if (!_s.Engine.IsActive) return;
+        var keywords = _s.Settings.RemotePlayWindowKeywords;
+        var (hwnd, _) = RemotePlayWindow.Find(keywords);
+        if (hwnd == 0)
+        {
+            _s.Engine.SetActive(false);
+            Overlay()?.ShowMessage("Remote Play kapandı", "Klavye ve mouse PC'ye geri verildi.", OverlayWindow.Red, 5000);
+            _s.RaiseNotice("Remote Play kapandığı için Padless durdu; klavye ve mouse PC'ye döndü.");
+            return;
+        }
+        if (_s.Settings.AutoFocusRemotePlay && !RemotePlayWindow.IsForeground(keywords, out _) &&
+            DateTime.Now - _lastRefocus > TimeSpan.FromSeconds(1.5))
+        {
+            _lastRefocus = DateTime.Now;
+            RemotePlayWindow.Focus(hwnd);
+        }
+    }
+
+    private void OnActiveChanged(bool on)
+    {
+        if (on) ShowActiveOverlay();
+        else Overlay()?.ShowMessage("Padless kapalı", "Klavye ve mouse PC'de.", OverlayWindow.Red, 2500);
+        Notify();
+    }
+
+    private void OnProfileChanged()
+    {
+        if (_s.Engine.IsActive) ShowActiveOverlay();
+    }
+
+    private void ShowActiveOverlay()
+    {
+        var set = _s.Settings;
+        var p = set.CurrentProfile.Name;
+        bool vehicle = string.Equals(p, set.VehicleProfileName, StringComparison.OrdinalIgnoreCase);
+        Overlay()?.ShowMessage($"PADLESS AÇIK · {(vehicle ? "🚗 " : "🚶 ")}{p}",
+            $"{set.ToggleKey} = PC'ye dön   ·   {InputKeys.Display(set.EmergencyKey)} tuşunu 2 sn basılı tut = acil çıkış",
+            OverlayWindow.Green);
+    }
+
+    public void CloseOverlay() => _overlay?.Close();
+
+    private void Notify([CallerMemberName] string? _ = null) =>
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
+}

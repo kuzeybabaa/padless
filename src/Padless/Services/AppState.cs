@@ -17,6 +17,7 @@ public sealed class AppState : INotifyPropertyChanged, IDisposable
     public AppSettings Settings { get; }
     public ControllerOutput Output { get; } = new();
     public InputEngine Engine { get; }
+    public Session Play { get; }
     public bool HooksEnabled { get; }
 
     private readonly DispatcherTimer _saveTimer;
@@ -50,21 +51,21 @@ public sealed class AppState : INotifyPropertyChanged, IDisposable
         });
         Engine.KeyCaptured += key => Ui(() => FinishCapture(key));
         Engine.Notice += msg => Ui(() => Notice?.Invoke(msg));
+        Play = new Session(this);
         if (enableHooks) Engine.Start();
     }
+
+    public void RaiseNotice(string msg) => Notice?.Invoke(msg);
 
     private static void Ui(Action a) => Application.Current?.Dispatcher.BeginInvoke(a);
 
     public bool IsActive => Engine.IsActive;
 
+    /// <summary>Açıksa durdurur; kapalıysa OYNA akışını başlatır.</summary>
     public void Toggle()
     {
-        if (!Output.IsConnected && !Engine.IsActive)
-        {
-            Notice?.Invoke("Sanal kontrolcü bağlı değil. Önce ViGEmBus sürücüsünü kurun (Ana Sayfa).");
-            return;
-        }
-        Engine.Toggle();
+        if (Engine.IsActive || Play.IsBusy) Play.Stop();
+        else _ = Play.PlayAsync();
     }
 
     /// <summary>Herhangi bir ayar değiştiğinde çağrılır: motora anında uygular, kısa süre sonra kaydeder.</summary>
@@ -171,6 +172,7 @@ public sealed class AppState : INotifyPropertyChanged, IDisposable
     {
         _saveTimer.Stop();
         SettingsStore.Save(Settings);
+        Play.CloseOverlay();
         Engine.Dispose();
         Output.Dispose();
     }

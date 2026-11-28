@@ -27,6 +27,9 @@ public sealed class Beeper
     public void Off() => Play((660, 80), (440, 110));
     public void Warn() => Play((300, 140), (300, 140), (300, 140));
     public void Profile(int index) => Play(Enumerable.Repeat((1000, 60), index + 1).ToArray());
+    /// <summary>Araca bindi: alçak-yüksek "vrum"; indi: yüksek-alçak.</summary>
+    public void Vehicle(bool entered) => Play(entered ? [(500, 60), (750, 90)] : [(750, 60), (500, 90)]);
+    public void Tick() => Play((900, 50));
 }
 
 /// <summary>"İşaretçi hassasiyetini artır" (fare ivmesi) ayarını geçici olarak kapatır.

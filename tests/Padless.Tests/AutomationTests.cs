@@ -1,0 +1,101 @@
+using Padless.Core;
+
+namespace Padless.Tests;
+
+public class VehicleSwitchTests
+{
+    [Theory]
+    [InlineData(0, 0, 1, 1)]   // yaya -> araç
+    [InlineData(1, 0, 1, 0)]   // araç -> yaya
+    [InlineData(2, 0, 1, -1)]  // başka profil: dokunma
+    [InlineData(0, -1, 1, -1)] // profil yok
+    [InlineData(0, 0, 0, -1)]  // aynı profil
+    public void Toggles_between_on_foot_and_vehicle(int cur, int foot, int car, int expected) =>
+        Assert.Equal(expected, VehicleSwitch.Next(cur, foot, car));
+
+    [Fact]
+    public void Default_settings_resolve_both_profiles()
+    {
+        var s = new AppSettings();
+        Assert.Equal(0, s.ProfileIndex(s.OnFootProfileName));
+        Assert.Equal(1, s.ProfileIndex(s.VehicleProfileName));
+        Assert.True(s.AutoVehicle);
+        Assert.Equal("F", s.VehicleToggleKey);
+    }
+
+    [Fact]
+    public void Vehicle_key_is_bound_to_triangle_in_both_profiles()
+    {
+        // araca binen tuş iki profilde de △ göndermeli ki binme/inme oyunda da olsun
+        foreach (var p in AppSettings.DefaultProfiles())
+            Assert.Contains(p.Bindings, b => b.Key == "F" && b.Action == PadAction.Triangle);
+    }
+
+    [Fact]
+    public void Sanitize_repairs_new_fields()
+    {
+        var s = AppSettings.FromJson("""{ "VehicleToggleKey": "??", "EmergencyKey": "", "CountdownSeconds": 99 }""");
+        Assert.Equal("F", s.VehicleToggleKey);
+        Assert.Equal("ESC", s.EmergencyKey);
+        Assert.Equal(10, s.CountdownSeconds);
+    }
+}
+
+public class ChiakiConfigTests
+{
+    private const string Ini = """
+        [General]
+        foo=bar
+
+        [registered_hosts]
+        size=2
+        1\server_nickname=PS5
+        1\rp_key=@ByteArray(SECRET)
+        2\server_nickname="Salon PS5"
+
+        [manual_hosts]
+        size=1
+        1\host=192.168.1.5
+        1\registered=true
+
+        [settings]
+        resolution=720
+        """;
+
+    [Fact]
+    public void Reads_nicknames_and_hosts_only()
+    {
+        var c = ChiakiConfig.Parse(Ini.Replace("\n", "\r\n"));
+        Assert.Equal(["PS5", "Salon PS5"], c.RegisteredNicknames);
+        Assert.Equal(["192.168.1.5"], c.ManualHosts);
+    }
+
+    [Fact]
+    public void Empty_file_is_empty() => Assert.Empty(ChiakiConfig.Parse("").RegisteredNicknames);
+}
+
+public class Ps5ProtocolTests
+{
+    [Fact]
+    public void Parses_awake_ps5()
+    {
+        var r = Ps5Protocol.ParseResponse(
+            "HTTP/1.1 200 Ok\nhost-id:ABC\nhost-type:PS5\nhost-name:PS5-123\nhost-request-port:997\n", "192.168.1.5");
+        Assert.NotNull(r);
+        Assert.True(r.Awake);
+        Assert.Equal("PS5-123", r.Name);
+        Assert.Equal("PS5", r.Type);
+        Assert.Equal("192.168.1.5", r.Address);
+    }
+
+    [Fact]
+    public void Parses_standby_ps5()
+    {
+        var r = Ps5Protocol.ParseResponse("HTTP/1.1 620 Server Standby\r\nhost-type:PS5\r\nhost-name:PS5\r\n", "10.0.0.2");
+        Assert.NotNull(r);
+        Assert.False(r.Awake);
+    }
+
+    [Fact]
+    public void Ignores_garbage() => Assert.Null(Ps5Protocol.ParseResponse("hello", "1.2.3.4"));
+}
