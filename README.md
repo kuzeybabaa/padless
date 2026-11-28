@@ -16,7 +16,7 @@
 ```
 PS5 ──HDMI──▶ Monitör (2K + HDR, kayıpsız)  ◀── sen buraya bakarsın
  ▲
- └── ağ ── PC: chiaki-ng (Remote Play, arka planda) ◀── Padless (sanal PS4 kontrolcüsü)
+ └── ağ ── PC: chiaki-ng (gizli, Padless yönetir) ◀── Padless (sanal PS4 kontrolcüsü)
                                                            ▲
                                                      Klavye + Mouse
 ```
@@ -25,7 +25,8 @@ Görüntü PS5'ten monitöre **direkt** gelir; Remote Play'in sıkıştırılmı
 Padless klavye ve mouse'u sanal bir DualShock 4'e çevirir, Remote Play de bu kontrolcünün tuşlarını PS5'e iletir.
 
 - **Düşük gecikme:** Tuşlar basıldığı an gönderilir. Sanal kontrolcü ~0,1 ms içinde güncellenir. Giriş ayrı, yüksek öncelikli bir thread'de yakalanır.
-- **Mouse → sağ analog:** Hassasiyet, eğri, ölü bölge telafisi ve yumuşatma ayarlanabilir. Canlı tepki grafiği vardır.
+- **Mouse → sağ analog:** Yenileme hızına uyumlu yumuşatma, ayrı X/Y hassasiyet, hazır ayarlar ve canlı tepki grafiği.
+- **GTA 6 düzeni hazır:** Sol tık yumruk (□), sağ tıkla nişan alırken sol tık ateş (R2). Koşullu atamayla her tuş kendi düzenine uyarlanabilir.
 - **Otomatik araç algılama:** Araca binip inince yaya ve araç profilleri arasında kendisi geçer. Elle değiştirmek için **F9**.
 - **Tek tuşla oyna:** chiaki-ng'yi açar, PS5'e bağlanır, geri sayar. chiaki-ng kapanırsa kendiliğinden durur.
 - **Görsel tuş atama:** Mekanik klavye ve mouse çizimi üzerinde tıklayarak ya da gerçek klavyende basarak atarsın; tuş yazıları kendi klavye düzeninden gelir.

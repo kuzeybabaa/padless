@@ -49,6 +49,7 @@ public sealed unsafe class InputEngine : IDisposable
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> _physical = new();
     private long _mouseMoves, _lastKbTick, _lastMouseTick;
     private double _pendingStamp;
+    private double _lastMoveT, _moveIntervalEma = 0.001; // mouse raporları arası süre (sn)
     private readonly float[] _latency = new float[256];
     private int _latencyCount, _latencyPos;
     private readonly object _latLock = new();
@@ -429,6 +430,9 @@ public sealed unsafe class InputEngine : IDisposable
                         lock (_lock)
                         {
                             double t = Now();
+                            double gap = t - _lastMoveT;
+                            if (gap is > 0 and < 0.05) _moveIntervalEma = _moveIntervalEma * 0.92 + gap * 0.08;
+                            _lastMoveT = t;
                             _mouse.Add(t, dx, dy);
                             if (_pendingStamp == 0) _pendingStamp = t;
                         }
@@ -513,7 +517,10 @@ public sealed unsafe class InputEngine : IDisposable
                             ThreadPool.QueueUserWorkItem(_ => SetActive(false));
                         }
                         PadMapper.ActiveActions(_pressed, snap.Binds, now, acts);
-                        v = _mouse.Velocity(now, snap.Mouse.SmoothingMs / 1000.0);
+                        // pencere en az ayar kadar; mouse yavaş raporluyorsa (125/250 Hz) iki rapor aralığını kapsar,
+                        // böylece analog raporlar arasında sıfıra düşüp titremez.
+                        double window = Math.Clamp(Math.Max(snap.Mouse.SmoothingMs / 1000.0, _moveIntervalEma * 2.2), 0.001, 0.04);
+                        v = _mouse.Velocity(now, window);
                         stamp = _pendingStamp;
                         _pendingStamp = 0;
                     }

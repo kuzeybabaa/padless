@@ -58,8 +58,10 @@ public static class Chiaki
     public static void StartGui(string exe) =>
         Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(exe) });
 
-    /// <summary>Doğrudan PS5'e bağlanır; yayın bitince chiaki-ng kendiliğinden kapanır.</summary>
-    public static void StartStream(string exe, string nickname, string host)
+    /// <summary>Doğrudan PS5'e bağlanır; yayın bitince chiaki-ng kendiliğinden kapanır.
+    /// chiaki-ng kontrolcüyü SDL ile okur; SDL'e "pencere arkadayken de girişi al" denir ki
+    /// penceresi gizliyken de tuşlar PS5'e gitsin.</summary>
+    public static Process? StartStream(string exe, string nickname, string host)
     {
         var psi = new ProcessStartInfo(exe)
         {
@@ -67,11 +69,90 @@ public static class Chiaki
             WorkingDirectory = Path.GetDirectoryName(exe),
             CreateNoWindow = true,
         };
+        psi.Environment["SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS"] = "1";
         psi.ArgumentList.Add("stream");
         psi.ArgumentList.Add(nickname);
         psi.ArgumentList.Add(host);
         psi.ArgumentList.Add("--exit-app-on-stream-exit");
-        Process.Start(psi);
+        return Process.Start(psi);
+    }
+
+    /// <summary>Uyku modundaki PS5'i uyandırır (chiaki-ng'nin kendi "wakeup" komutuyla).
+    /// Kayıt anahtarı yalnızca bu bilgisayardaki chiaki-ng ayarından okunur ve sadece PS5'e gider.</summary>
+    public static async Task<bool> WakeAsync(string exe, string nickname, string host)
+    {
+        var key = ReadRegistKey(nickname);
+        if (key is null) return false;
+        var psi = new ProcessStartInfo(exe)
+        {
+            UseShellExecute = false,
+            WorkingDirectory = Path.GetDirectoryName(exe),
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
+        foreach (var a in new[] { "wakeup", "-h", host, "-r", key, "--ps5" }) psi.ArgumentList.Add(a);
+        try
+        {
+            using var p = Process.Start(psi);
+            if (p is null) return false;
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            await p.WaitForExitAsync(cts.Token);
+            return p.ExitCode == 0;
+        }
+        catch (Exception e)
+        {
+            Log.Write("PS5 uyandırılamadı: " + e.Message);
+            return false;
+        }
+    }
+
+    private static string? ReadRegistKey(string nickname)
+    {
+        try
+        {
+            if (!File.Exists(IniPath)) return null;
+            var lines = File.ReadAllLines(IniPath);
+            string section = "", index = "";
+            var keys = new Dictionary<string, string>();
+            foreach (var raw in lines)
+            {
+                var l = raw.Trim();
+                if (l.StartsWith('[')) { section = l; continue; }
+                if (section != "[registered_hosts]") continue;
+                int eq = l.IndexOf('=');
+                if (eq <= 0) continue;
+                var k = l[..eq];
+                var v = l[(eq + 1)..].Trim('"');
+                if (k.EndsWith("\\server_nickname") && v == nickname) index = k[..k.IndexOf('\\')];
+                if (k.EndsWith("\\rp_regist_key")) keys[k[..k.IndexOf('\\')]] = v;
+            }
+            if (index.Length == 0 || !keys.TryGetValue(index, out var raw2)) return null;
+            return DecodeRegistKey(raw2);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public static string? DecodeRegistKey(string v) => ChiakiConfig.DecodeRegistKey(v);
+
+    public static void Close(Process? p)
+    {
+        try
+        {
+            Process[] procs = p is { HasExited: false } ? [p] : Process.GetProcessesByName("chiaki");
+            foreach (var x in procs)
+            {
+                x.CloseMainWindow();
+                if (!x.WaitForExit(2500)) x.Kill();
+            }
+        }
+        catch (Exception e)
+        {
+            Log.Write("chiaki-ng kapatılamadı: " + e.Message);
+        }
     }
 
     /// <summary>chiaki-ng'nin son sürümünü GitHub'dan indirir (SHA-256 doğrulamalı) ve kurulumunu açar.</summary>

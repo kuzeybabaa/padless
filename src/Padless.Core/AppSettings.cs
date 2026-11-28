@@ -6,12 +6,13 @@ namespace Padless.Core;
 public sealed class MouseSettings
 {
     /// <summary>1000 sayım/sn mouse hızında analogun ne kadar ittirileceği.</summary>
-    public double Sensitivity { get; set; } = 0.35;
+    public double Sensitivity { get; set; } = 0.55;
     /// <summary>1'den küçükse küçük hareketler daha hassas olur.</summary>
-    public double Curve { get; set; } = 0.8;
+    public double Curve { get; set; } = 0.75;
     /// <summary>Oyunun analog ölü bölgesini atlamak için eklenen taban değer.</summary>
-    public double AntiDeadzone { get; set; } = 0.15;
-    public double SmoothingMs { get; set; } = 8;
+    public double AntiDeadzone { get; set; } = 0.2;
+    /// <summary>En az bu kadar ms'lik hareket ortalanır; mouse yavaş raporluyorsa otomatik uzar.</summary>
+    public double SmoothingMs { get; set; } = 4;
     public double YMultiplier { get; set; } = 1.0;
     public bool InvertY { get; set; }
 
@@ -24,6 +25,10 @@ public sealed class KeyBinding
     public PadAction Action { get; set; }
     /// <summary>0 ise basılı tutulur; değilse saniyede bu kadar kez bas-bırak yapılır.</summary>
     public double TurboHz { get; set; }
+    /// <summary>Boş değilse atama sadece bu tuşun durumuna göre çalışır (ör. "RMB" = nişan alırken).</summary>
+    public string HoldKey { get; set; } = "";
+    /// <summary>true: <see cref="HoldKey"/> basılı DEĞİLKEN çalışır; false: basılıyken çalışır.</summary>
+    public bool WhenNotHeld { get; set; }
 
     public KeyBinding() { }
     public KeyBinding(string key, PadAction action, double turboHz = 0)
@@ -34,6 +39,12 @@ public sealed class KeyBinding
     }
 
     public KeyBinding Clone() => (KeyBinding)MemberwiseClone();
+
+    /// <summary>Sağ tıkla nişan alırken çalışan atama.</summary>
+    public static KeyBinding WhileAiming(string key, PadAction a) => new(key, a) { HoldKey = InputKeys.RMB };
+
+    /// <summary>Nişan almıyorken çalışan atama.</summary>
+    public static KeyBinding NotAiming(string key, PadAction a) => new(key, a) { HoldKey = InputKeys.RMB, WhenNotHeld = true };
 }
 
 public sealed class Profile
@@ -60,7 +71,9 @@ public sealed class Profile
 
 public sealed class AppSettings
 {
-    public int SchemaVersion { get; set; } = 1;
+    /// <summary>2: GTA 6 "Default" kontrol düzeni ve koşullu atamalar.</summary>
+    public const int CurrentSchema = 2;
+    public int SchemaVersion { get; set; } = CurrentSchema;
     public string ToggleKey { get; set; } = "F8";
     public string ProfileKey { get; set; } = "F9";
     /// <summary>Mouse yumuşatması için kontrolcüyü saniyede en az kaç kez güncelleyelim.</summary>
@@ -91,6 +104,8 @@ public sealed class AppSettings
     public bool ShowOverlay { get; set; } = true;
     /// <summary>Bu tuşu 2 saniye basılı tutmak her zaman Padless'ı durdurur.</summary>
     public string EmergencyKey { get; set; } = "ESC";
+    /// <summary>chiaki-ng penceresi ekranın dışına alınır; her şey Padless'tan yönetilir.</summary>
+    public bool HideChiaki { get; set; } = true;
     /// <summary>Boşsa chiaki-ng otomatik bulunur.</summary>
     public string ChiakiPath { get; set; } = "";
     /// <summary>Boşsa chiaki-ng ayarlarından / ağ taramasından bulunur.</summary>
@@ -110,7 +125,12 @@ public sealed class AppSettings
     }
 
     // ------------------------------------------------------------ varsayılanlar
-    /// <summary>GTA V'in PlayStation düzenine göre tahmini yaya tuşları.</summary>
+    // GTA 6 PS5 "Default" kontrol düzeni (oyundaki Ayarlar > Kontroller > Default):
+    //   ✕ zıpla/tırman · □ yakın dövüş · ○ eğil · △ etkileşim/araca bin · L1 silah çarkı/kılıf
+    //   L2 nişan · R2 ateş · R1 siper · L3 koş · R3 arkana bak · Dokunmatik yüzey harita
+    //   Araç: R2 gaz · L2 fren/geri · ✕ el freni · L3 korna/nitro · ○ eğil · △ in
+    // Klavye/mouse, PC'deki GTA alışkanlığına göre eşlenir.
+
     public static Profile DefaultOnFoot() => new()
     {
         Name = "Yaya",
@@ -121,41 +141,68 @@ public sealed class AppSettings
         [
             new("W", PadAction.LsUp), new("S", PadAction.LsDown),
             new("A", PadAction.LsLeft), new("D", PadAction.LsRight),
-            new("LALT", PadAction.Walk),
-            new(InputKeys.LMB, PadAction.R2), new(InputKeys.RMB, PadAction.L2),
-            new(InputKeys.MMB, PadAction.R3),
-            new(InputKeys.WheelUp, PadAction.DpadLeft), new(InputKeys.WheelDown, PadAction.DpadRight),
-            new("LSHIFT", PadAction.Cross, 8),
-            new("SPACE", PadAction.Square),
-            new("F", PadAction.Triangle),
-            new("R", PadAction.Circle),
-            new("Q", PadAction.R1),
-            new("TAB", PadAction.L1),
-            new("LCTRL", PadAction.L3),
-            new("C", PadAction.R3),
+            new("LSHIFT", PadAction.L3),           // koş
+            new("LALT", PadAction.Walk),           // yavaş yürü
+            new("SPACE", PadAction.Cross),         // zıpla / tırman
+            new("LCTRL", PadAction.Circle),        // eğil
+            new("C", PadAction.Circle),
+            new("F", PadAction.Triangle),          // etkileşim / araca bin
+            new("E", PadAction.Triangle),
+            new("Q", PadAction.R1),                // siper
+            new("TAB", PadAction.L1),              // silah çarkı (basılı tut)
+            // mouse: sol tık = yumruk; sağ tıkla nişan alırken sol tık = ateş
+            KeyBinding.NotAiming(InputKeys.LMB, PadAction.Square),
+            KeyBinding.WhileAiming(InputKeys.LMB, PadAction.R2),
+            new(InputKeys.RMB, PadAction.L2),      // nişan / insanlarla etkileşim
+            new(InputKeys.MMB, PadAction.R3),      // arkana bak
+            new("V", PadAction.Square),            // yakın dövüş (ayrıca)
+            new(InputKeys.MB4, PadAction.Square),
+            KeyBinding.WhileAiming(InputKeys.WheelUp, PadAction.Triangle),   // hızlı silah değiştir
+            KeyBinding.WhileAiming(InputKeys.WheelDown, PadAction.Triangle),
+            new("G", PadAction.R2),                // bomba at vb.
+            new("T", PadAction.DpadUp),            // telefon
             new("UP", PadAction.DpadUp), new("DOWN", PadAction.DpadDown),
             new("LEFT", PadAction.DpadLeft), new("RIGHT", PadAction.DpadRight),
-            new("T", PadAction.DpadUp), new("E", PadAction.DpadRight), new("X", PadAction.DpadDown),
+            new("Z", PadAction.DpadLeft),          // radyo
+            new("X", PadAction.DpadDown),          // görev / mini harita
+            new("B", PadAction.DpadRight),         // patlayıcı / partner
+            new("M", PadAction.Touchpad),          // harita
+            new("ESC", PadAction.Options), new("P", PadAction.Options),
             new("ENTER", PadAction.Cross), new("BACKSPACE", PadAction.Circle),
-            new("ESC", PadAction.Options), new("M", PadAction.Touchpad),
             new("F1", PadAction.Share), new("HOME", PadAction.PS),
         ],
     };
 
-    /// <summary>Araç: W gaz (R2), S fren (L2), Boşluk el freni (R1).</summary>
-    public static Profile DefaultVehicle()
+    public static Profile DefaultVehicle() => new()
     {
-        var p = DefaultOnFoot().Clone("Araç");
-        p.Cover = "vice-night";
-        p.Mouse.Sensitivity = 0.3;
-        p.Bindings.RemoveAll(b => b.Key is "W" or "S" or "SPACE" or "LSHIFT" or InputKeys.LMB or InputKeys.RMB);
-        p.Bindings.InsertRange(0,
+        Name = "Araç",
+        Game = "GTA 6",
+        Cover = "vice-night",
+        Mouse = new MouseSettings { Sensitivity = 0.45 },
+        Bindings =
         [
-            new("W", PadAction.R2), new("S", PadAction.L2), new("SPACE", PadAction.R1),
-            new("LSHIFT", PadAction.Cross), new("H", PadAction.L3),
-        ]);
-        return p;
-    }
+            new("W", PadAction.R2),                // gaz
+            new("S", PadAction.L2),                // fren / geri
+            new("A", PadAction.LsLeft), new("D", PadAction.LsRight),
+            new("UP", PadAction.LsUp), new("DOWN", PadAction.LsDown),   // uçak/motor eğimi
+            new("SPACE", PadAction.Cross),         // el freni
+            new("LSHIFT", PadAction.L3),           // nitro / korna
+            new("H", PadAction.L3), new("E", PadAction.L3),
+            new("LCTRL", PadAction.Circle),        // eğil (polisten saklan)
+            new("F", PadAction.Triangle),          // araçtan in
+            new(InputKeys.LMB, PadAction.Square),  // kapı/tekme saldırısı
+            new(InputKeys.RMB, PadAction.L1),      // tabanca çek
+            new("TAB", PadAction.L1),
+            new(InputKeys.MMB, PadAction.R3), new("C", PadAction.R3),   // arkana bak
+            new("Q", PadAction.DpadLeft), new("R", PadAction.DpadLeft), // araç menüsü / radyo
+            new("T", PadAction.DpadUp),
+            new("X", PadAction.DpadDown),
+            new("M", PadAction.Touchpad),
+            new("ESC", PadAction.Options), new("P", PadAction.Options),
+            new("ENTER", PadAction.Cross), new("BACKSPACE", PadAction.Circle),
+            new("F1", PadAction.Share), new("HOME", PadAction.PS),
+        ],
+    };
 
     public static List<Profile> DefaultProfiles() => [DefaultOnFoot(), DefaultVehicle()];
 
@@ -202,6 +249,7 @@ public sealed class AppSettings
         ShowOverlay = o.ShowOverlay;
         EmergencyKey = o.EmergencyKey;
         ChiakiPath = o.ChiakiPath;
+        HideChiaki = o.HideChiaki;
         Ps5Address = o.Ps5Address;
     }
 
@@ -235,7 +283,12 @@ public sealed class AppSettings
                 p.Cover = p.Name == "Araç" ? "vice-night" : p.Game == "GTA 6" ? "vice" : "aurora";
             p.Bindings = (p.Bindings ?? []).Where(b => b is not null && InputKeys.IsValid(b.Key)
                                                        && Enum.IsDefined(b.Action)).ToList();
-            foreach (var b in p.Bindings) b.TurboHz = Math.Clamp(b.TurboHz, 0, 30);
+            foreach (var b in p.Bindings)
+            {
+                b.TurboHz = Math.Clamp(b.TurboHz, 0, 30);
+                b.HoldKey ??= "";
+                if (b.HoldKey.Length > 0 && !InputKeys.IsValid(b.HoldKey)) b.HoldKey = "";
+            }
             var m = p.Mouse;
             m.Sensitivity = Math.Clamp(m.Sensitivity, 0.01, 5);
             m.Curve = Math.Clamp(m.Curve, 0.2, 2);
@@ -244,5 +297,19 @@ public sealed class AppSettings
             m.YMultiplier = Math.Clamp(m.YMultiplier, 0.2, 3);
         }
         ActiveProfile = Math.Clamp(ActiveProfile, 0, Profiles.Count - 1);
+
+        if (SchemaVersion < CurrentSchema)
+        {
+            // v1 varsayılanları GTA V düzenine göreydi; hazır GTA 6 profillerini doğru düzene geçir.
+            foreach (var p in Profiles)
+            {
+                if (p.Game != "GTA 6") continue;
+                var def = p.Name == "Araç" ? DefaultVehicle() : p.Name == "Yaya" ? DefaultOnFoot() : null;
+                if (def is null) continue;
+                p.Bindings = def.Bindings;
+                p.Mouse = def.Mouse;
+            }
+            SchemaVersion = CurrentSchema;
+        }
     }
 }

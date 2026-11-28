@@ -128,3 +128,35 @@ public class KeywordMigrationTests
     public void Old_title_keyword_becomes_process_name() =>
         Assert.Equal(["chiaki", "remoteplay"], AppSettings.FromJson("""{ "RemotePlayWindowKeywords": ["chiaki", "remote play"] }""").RemotePlayWindowKeywords);
 }
+
+public class MigrationTests
+{
+    [Fact]
+    public void V1_gta_profiles_move_to_gta6_layout_but_custom_profiles_stay()
+    {
+        var json = """
+        { "SchemaVersion": 1, "Profiles": [
+            { "Name": "Yaya", "Game": "GTA 6", "Bindings": [ { "Key": "LMB", "Action": "R2" } ] },
+            { "Name": "Benim", "Game": "GTA 6", "Bindings": [ { "Key": "LMB", "Action": "R2" } ] } ] }
+        """;
+        var s = AppSettings.FromJson(json);
+        Assert.Equal(AppSettings.CurrentSchema, s.SchemaVersion);
+        Assert.Contains(s.Profiles[0].Bindings, b => b.Key == "LMB" && b.Action == PadAction.Square && b.WhenNotHeld);
+        Assert.Single(s.Profiles[1].Bindings);
+    }
+
+    [Fact]
+    public void Conditional_binding_survives_json() =>
+        Assert.Contains(AppSettings.FromJson(new AppSettings().ToJson()).Profiles[0].Bindings,
+            b => b.HoldKey == InputKeys.RMB && b.Action == PadAction.R2);
+}
+
+public class RegistKeyTests
+{
+    [Theory]
+    [InlineData("@ByteArray(1a2b3c4d\\0\\0\\0\\0)", "1a2b3c4d")]
+    [InlineData("31613262336334640000000000000000", "1a2b3c4d")]
+    [InlineData("zz", null)]
+    public void Decodes_both_formats(string raw, string? expected) =>
+        Assert.Equal(expected, ChiakiConfig.DecodeRegistKey(raw));
+}

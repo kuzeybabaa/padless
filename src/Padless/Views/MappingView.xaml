@@ -144,8 +144,13 @@
                                                 <ColumnDefinition Width="Auto" />
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
-                                            <ComboBox ItemsSource="{x:Static v:BindingRow.ActionItems}" DisplayMemberPath="Name"
-                                                      SelectedValuePath="Value" SelectedValue="{Binding Action, Mode=TwoWay}" />
+                                            <StackPanel>
+                                                <ComboBox ItemsSource="{x:Static v:BindingRow.ActionItems}" DisplayMemberPath="Name"
+                                                          SelectedValuePath="Value" SelectedValue="{Binding Action, Mode=TwoWay}" />
+                                                <ComboBox ItemsSource="{x:Static v:BindingRow.Conditions}" Margin="0,6,0,0"
+                                                          SelectedIndex="{Binding Condition, Mode=TwoWay}"
+                                                          ToolTip="Ör. sol tık: nişan almıyorken □ (yumruk), nişan alırken R2 (ateş)" />
+                                            </StackPanel>
                                             <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="12,0,0,0">
                                                 <ui:ToggleSwitch IsChecked="{Binding Turbo, Mode=TwoWay}" Content="Turbo"
                                                                  ToolTip="Basılı tutunca saniyede belirli sayıda bas-bırak yapar (ör. GTA'da koşmak)" />

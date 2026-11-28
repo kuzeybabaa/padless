@@ -45,6 +45,19 @@ public sealed record ChiakiConfig(IReadOnlyList<string> RegisteredNicknames, IRe
         return new ChiakiConfig(nicks, hosts);
     }
 
+    /// <summary>chiaki-ng kayıt anahtarı iki biçimde saklanabilir: @ByteArray(1a2b3c4d...) ya da baytların hex'i.</summary>
+    public static string? DecodeRegistKey(string v)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(v, @"@ByteArray\(([0-9a-fA-F]{1,8})");
+        if (m.Success) return m.Groups[1].Value;
+        if (v.Length >= 2 && v.Length % 2 == 0 && System.Text.RegularExpressions.Regex.IsMatch(v, "^[0-9a-fA-F]+$"))
+        {
+            var text = System.Text.Encoding.ASCII.GetString(Convert.FromHexString(v)).Split('\0')[0];
+            if (System.Text.RegularExpressions.Regex.IsMatch(text, "^[0-9a-fA-F]{1,8}$")) return text;
+        }
+        return null;
+    }
+
     private static string Unquote(string v)
     {
         if (v.Length >= 2 && v[0] == '"' && v[^1] == '"') v = v[1..^1].Replace("\\\"", "\"").Replace("\\\\", "\\");

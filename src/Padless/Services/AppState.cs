@@ -173,6 +173,7 @@ public sealed class AppState : INotifyPropertyChanged, IDisposable
         _saveTimer.Stop();
         SettingsStore.Save(Settings);
         Play.CloseOverlay();
+        Play.Shutdown();
         Engine.Dispose();
         Output.Dispose();
     }

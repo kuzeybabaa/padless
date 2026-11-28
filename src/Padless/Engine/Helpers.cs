@@ -124,6 +124,30 @@ public static class RemotePlayWindow
         return h != 0 && Matches(h, keywords);
     }
 
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool SetWindowPos(nint hwnd, nint after, int x, int y, int cx, int cy, uint flags);
+
+    private const uint SWP_NOZORDER = 0x0004, SWP_NOACTIVATE = 0x0010;
+
+    /// <summary>Pencereyi görünmez ama çalışır durumda tutmak için ekranın dışına taşır.</summary>
+    public static void MoveOffscreen(nint hwnd)
+    {
+        if (hwnd == 0) return;
+        if (Native.IsIconic(hwnd)) Native.ShowWindow(hwnd, Native.SW_RESTORE);
+        int left = Native.GetSystemMetrics(76); // SM_XVIRTUALSCREEN
+        SetWindowPos(hwnd, 0, left - 6000, 40, 640, 360, SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+
+    /// <summary>Gizlenmiş pencereyi ana ekranın ortasına geri getirir.</summary>
+    public static void Reveal(nint hwnd)
+    {
+        if (hwnd == 0) return;
+        int w = 1280, h = 720;
+        int sw = Native.GetSystemMetrics(Native.SM_CXSCREEN), sh = Native.GetSystemMetrics(Native.SM_CYSCREEN);
+        SetWindowPos(hwnd, 0, (sw - w) / 2, (sh - h) / 2, w, h, SWP_NOZORDER);
+        Focus(hwnd);
+    }
+
     /// <summary>Pencereyi öne getirir. Windows başka uygulamanın odak çalmasını engellediği için
     /// önce boş bir Alt basışı gönderilir (bilinen ve zararsız yöntem).</summary>
     public static bool Focus(nint hwnd)

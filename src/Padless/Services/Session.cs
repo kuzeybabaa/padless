@@ -20,7 +20,7 @@ public sealed class Session : INotifyPropertyChanged
     private readonly AppState _s;
     private OverlayWindow? _overlay;
     private readonly DispatcherTimer _watchdog = new() { Interval = TimeSpan.FromMilliseconds(500) };
-    private DateTime _lastRefocus = DateTime.MinValue;
+    private DateTime _lastRefocus = DateTime.MinValue, _lastHide = DateTime.MinValue;
     private CancellationTokenSource? _playCts;
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -137,7 +137,9 @@ public sealed class Session : INotifyPropertyChanged
         DriverState == StepState.Ok && ChiakiState == StepState.Ok && Ps5RegisteredState == StepState.Ok;
 
     // ------------------------------------------------------------------ OYNA
-    /// <summary>Tek düğmeyle her şeyi açar ve klavye/mouse'u PS5'e verir.</summary>
+    private System.Diagnostics.Process? _chiaki;
+
+    /// <summary>Tek düğmeyle her şeyi açar ve klavye/mouse'u PS5'e verir. chiaki-ng arka planda, gizli çalışır.</summary>
     public async Task PlayAsync()
     {
         if (_s.Engine.IsActive || IsBusy) return;
@@ -156,61 +158,102 @@ public sealed class Session : INotifyPropertyChanged
             var keywords = _s.Settings.RemotePlayWindowKeywords;
             if (RemotePlayWindow.Find(keywords).Hwnd == 0)
             {
-                // 2) chiaki-ng
-                SetBusy("Hazırlık kontrol ediliyor...");
+                // 2) chiaki-ng ve PS5 kaydı
+                SetBusy("Hazırlık kontrol ediliyor…");
                 await RefreshAsync();
                 if (ChiakiExe is null)
                 {
-                    Fail("chiaki-ng kurulu değil. Ana Sayfa'daki \"chiaki-ng'yi kur\" düğmesine bas.");
+                    Fail("chiaki-ng kurulu değil. Genel Bakış'taki Remote Play kartından \"Otomatik kur\"a bas.");
                     return;
                 }
                 if (Ps5Nickname is null)
                 {
                     Chiaki.StartGui(ChiakiExe);
-                    Fail("chiaki-ng açıldı. PS5'ini bir kez kaydet (PSN ile giriş + PS5'teki Cihaz Bağla kodu), sonra tekrar OYNA'ya bas.");
+                    Fail("PS5'ini bir kez kaydetmen gerekiyor: açılan pencerede PSN ile giriş yap ve PS5'teki Cihaz Bağla kodunu gir. Sonra tekrar Oyna'ya bas.");
                     return;
                 }
                 if (Ps5Host is null)
                 {
-                    Chiaki.StartGui(ChiakiExe);
-                    Fail("PS5 ağda bulunamadı. PS5'in açık olduğundan emin ol; chiaki-ng'den elle de bağlanabilirsin.");
+                    Fail("PS5 ağda bulunamadı. PS5'in açık (ya da dinlenme modunda) ve aynı ağda olduğundan emin ol.");
                     return;
                 }
 
-                // 3) PS5'e bağlan
-                SetBusy($"PS5'e bağlanılıyor ({Ps5Host})...");
-                Overlay()?.ShowMessage("PS5'e bağlanılıyor…", $"{Ps5Nickname} · {Ps5Host}", OverlayWindow.Amber);
-                Chiaki.StartStream(ChiakiExe, Ps5Nickname, Ps5Host);
-                var until = DateTime.Now.AddSeconds(30);
-                while (RemotePlayWindow.Find(keywords).Hwnd == 0)
+                // 3) uykudaysa uyandır
+                if (!Ps5Awake)
                 {
-                    if (DateTime.Now > until)
+                    SetBusy("PS5 uyandırılıyor…");
+                    Overlay()?.ShowMessage("PS5 uyandırılıyor…", $"{Ps5Nickname} · {Ps5Host}", OverlayWindow.Amber);
+                    await Chiaki.WakeAsync(ChiakiExe, Ps5Nickname, Ps5Host);
+                    var wakeUntil = DateTime.Now.AddSeconds(45);
+                    while (DateTime.Now < wakeUntil)
                     {
-                        Fail("chiaki-ng 30 saniyede açılmadı. PS5 açık mı? chiaki-ng'yi elle açıp bağlanmayı dene.");
+                        await Task.Delay(2000, ct);
+                        var f = await Ps5Discovery.FindAsync([Ps5Host], 900);
+                        if (f.FirstOrDefault(x => x.Address == Ps5Host) is { Awake: true })
+                        {
+                            Ps5Awake = true;
+                            break;
+                        }
+                    }
+                    if (!Ps5Awake)
+                    {
+                        Fail("PS5 uyanmadı. PS5'i elle açıp tekrar Oyna'ya bas.");
                         return;
                     }
-                    await Task.Delay(300, ct);
+                    await Task.Delay(3000, ct); // Remote Play servisinin hazırlanması için
                 }
-                await Task.Delay(1500, ct); // yayının oturması için
+
+                // 4) PS5'e bağlan (chiaki-ng gizli)
+                SetBusy($"PS5'e bağlanılıyor ({Ps5Host})…");
+                Overlay()?.ShowMessage("PS5'e bağlanılıyor…", $"{Ps5Nickname} · {Ps5Host}", OverlayWindow.Amber);
+                _chiaki = Chiaki.StartStream(ChiakiExe, Ps5Nickname, Ps5Host);
+                var until = DateTime.Now.AddSeconds(30);
+                nint win = 0;
+                while ((win = RemotePlayWindow.Find(keywords).Hwnd) == 0)
+                {
+                    if (_chiaki is { HasExited: true } || DateTime.Now > until)
+                    {
+                        Fail("PS5'e bağlanılamadı. PS5 açık mı, Uzaktan Oynatma etkin mi? Aynı ağda olduğunuzdan emin ol.");
+                        return;
+                    }
+                    await Task.Delay(150, ct);
+                }
+                if (_s.Settings.HideChiaki) RemotePlayWindow.MoveOffscreen(win);
+
+                // bağlantının oturmasını bekle; bu sürede chiaki-ng kapanırsa bağlantı kurulamamıştır
+                for (int i = 0; i < 25; i++)
+                {
+                    await Task.Delay(100, ct);
+                    if (_chiaki is { HasExited: true })
+                    {
+                        Fail("PS5 bağlantıyı reddetti ya da yanıt vermedi. PS5'te Uzaktan Oynatma'nın etkin olduğunu kontrol et.");
+                        return;
+                    }
+                    if (_s.Settings.HideChiaki && RemotePlayWindow.Find(keywords).Hwnd is var h && h != 0) RemotePlayWindow.MoveOffscreen(h);
+                }
+            }
+            else if (_s.Settings.HideChiaki)
+            {
+                RemotePlayWindow.MoveOffscreen(RemotePlayWindow.Find(keywords).Hwnd);
             }
 
-            // 4) geri sayım
+            // 5) geri sayım
             int n = Math.Clamp(_s.Settings.CountdownSeconds, 0, 10);
             for (int i = n; i > 0; i--)
             {
                 if (_s.Engine.IsActive) break; // kullanıcı F8'le erken açtı
-                SetBusy($"{i} saniye sonra klavye ve mouse PS5'e geçiyor...");
-                Overlay()?.ShowMessage($"{i}…", $"Klavye ve mouse PS5'e geçiyor · sonra {_s.Settings.ToggleKey} ile PC'ye dönersin",
+                SetBusy($"{i} saniye sonra klavye ve mouse PS5'e geçiyor…");
+                Overlay()?.ShowMessage($"{i}…", $"Klavye ve mouse PS5'e geçiyor · {_s.Settings.ToggleKey} ile PC'ye dönersin",
                     OverlayWindow.Purple);
                 _s.Engine.Sound.Tick();
                 await Task.Delay(1000, ct);
             }
 
-            // 5) Remote Play'i öne getir ve aç
+            // 6) Remote Play'i öne al ve aç
             var (hwnd, _) = RemotePlayWindow.Find(keywords);
             if (hwnd == 0)
             {
-                Fail("Remote Play penceresi kapandı.");
+                Fail("Remote Play bağlantısı kapandı.");
                 return;
             }
             RemotePlayWindow.Focus(hwnd);
@@ -234,11 +277,26 @@ public sealed class Session : INotifyPropertyChanged
 
     public void CancelPlay() => _playCts?.Cancel();
 
-    /// <summary>Klavye/mouse'u PC'ye geri verir (bağlantı açık kalır).</summary>
+    /// <summary>Oturumu bitirir: klavye/mouse PC'ye döner ve PS5 bağlantısı (chiaki-ng) kapanır.</summary>
     public void Stop()
     {
         CancelPlay();
         _s.Engine.SetActive(false);
+        if (RemotePlayWindow.Find(_s.Settings.RemotePlayWindowKeywords).Hwnd != 0)
+        {
+            var p = _chiaki;
+            _chiaki = null;
+            Task.Run(() => Chiaki.Close(p));
+        }
+    }
+
+    /// <summary>Sorun giderme: gizli chiaki-ng penceresini gösterir.</summary>
+    public void RevealChiaki() => RemotePlayWindow.Reveal(RemotePlayWindow.Find(_s.Settings.RemotePlayWindowKeywords).Hwnd);
+
+    /// <summary>Padless kapanırken kendi açtığı chiaki-ng'yi de kapatır.</summary>
+    public void Shutdown()
+    {
+        if (_chiaki is { HasExited: false } p) Chiaki.Close(p);
     }
 
     private void Fail(string msg)
@@ -266,6 +324,11 @@ public sealed class Session : INotifyPropertyChanged
             Overlay()?.ShowMessage("Remote Play kapandı", "Klavye ve mouse PC'ye geri verildi.", OverlayWindow.Red, 5000);
             _s.RaiseNotice("Remote Play kapandığı için Padless durdu; klavye ve mouse PC'ye döndü.");
             return;
+        }
+        if (_s.Settings.HideChiaki && DateTime.Now - _lastHide > TimeSpan.FromSeconds(2))
+        {
+            _lastHide = DateTime.Now;
+            RemotePlayWindow.MoveOffscreen(hwnd); // chiaki-ng pencereyi geri getirirse tekrar gizle
         }
         if (_s.Settings.AutoFocusRemotePlay && !RemotePlayWindow.IsForeground(keywords, out _) &&
             DateTime.Now - _lastRefocus > TimeSpan.FromSeconds(1.5))

@@ -46,9 +46,25 @@
             <!-- ayarlar -->
             <Border Style="{StaticResource Card}" Padding="24,20">
                 <StackPanel x:Name="Form">
+                    <TextBlock Text="Hazır ayar" Style="{StaticResource T.H2}" />
+                    <TextBlock Style="{StaticResource T.Caption}" Margin="0,4,0,12"
+                               Text="Başlangıç için birini seç, sonra aşağıdan ince ayar yap." />
+                    <WrapPanel Margin="0,0,0,8">
+                        <ToggleButton x:Name="PresetPrecise" Style="{StaticResource Chip}" Content="Hassas nişan" Tag="precise" Click="Preset_Click" />
+                        <ToggleButton x:Name="PresetBalanced" Style="{StaticResource Chip}" Content="Dengeli" Tag="balanced" Click="Preset_Click" />
+                        <ToggleButton x:Name="PresetFast" Style="{StaticResource Chip}" Content="Hızlı dönüş" Tag="fast" Click="Preset_Click" />
+                    </WrapPanel>
+                    <Border Style="{StaticResource Card.Inset}" Margin="0,0,0,20" Padding="12,10">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="Info24" FontSize="16" Foreground="{StaticResource B.AccentHi}" VerticalAlignment="Top" />
+                            <TextBlock Style="{StaticResource T.Caption}" Margin="10,0,0,0" MaxWidth="460" TextWrapping="Wrap"
+                                       Text="En gerçekçi mouse hissi için GTA 6'da: Ayarlar → Kontroller → kamera/nişan hassasiyeti en yüksek, nişan ölü bölgesi en düşük, nişan ivmesi (aim acceleration) kapalı, tepki eğrisi doğrusal. Nişan yardımını da istersen kapat." />
+                        </StackPanel>
+                    </Border>
+
                     <TextBlock Text="Hassasiyet" Style="{StaticResource T.H2}" />
                     <TextBlock Style="{StaticResource T.Caption}" Margin="0,4,0,18"
-                               Text="Oyunun kendi kamera hassasiyetini en yükseğe yakın aç, ince ayarı buradan yap." />
+                               Text="Mouse hızının analoga ne kadar güçlü aktarılacağı." />
 
                     <Grid>
                         <TextBlock Text="Yatay (X)" Style="{StaticResource T.H3}" />
@@ -91,7 +107,7 @@
                         <TextBlock Text="Yumuşatma" Style="{StaticResource T.H3}" />
                         <Border Style="{StaticResource ValuePill}"><TextBlock x:Name="SmoothVal" Style="{StaticResource ValueText}" /></Border>
                     </Grid>
-                    <TextBlock Text="Düşük = daha az gecikme, yüksek = daha akıcı. Önerilen 6–10 ms." Style="{StaticResource T.Caption}" />
+                    <TextBlock Text="En az bu kadar ms ortalanır; mouse'un yenileme hızına göre otomatik uzar. 3–5 ms önerilir." Style="{StaticResource T.Caption}" />
                     <Slider x:Name="Smooth" Minimum="1" Maximum="30" IsSnapToTickEnabled="True" TickFrequency="1" Margin="0,6,0,0"
                             ValueChanged="Slider_ValueChanged" />
                 </StackPanel>

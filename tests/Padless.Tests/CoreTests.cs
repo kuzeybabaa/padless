@@ -55,11 +55,39 @@ public class MapperTests
     [Fact]
     public void Turbo_alternates()
     {
+        var p = new Profile { Bindings = [new("LSHIFT", PadAction.Cross, 8)] };
+        var binds = PadMapper.IndexBindings(p);
         var pressed = new Dictionary<string, double> { ["LSHIFT"] = 0.0 };
         // 8 Hz: 62.5 ms basılı, 62.5 ms bırakık
-        Assert.Contains(PadAction.Cross, PadMapper.ActiveActions(pressed, Binds, 0.03));
-        Assert.DoesNotContain(PadAction.Cross, PadMapper.ActiveActions(pressed, Binds, 0.09));
-        Assert.Contains(PadAction.Cross, PadMapper.ActiveActions(pressed, Binds, 0.13));
+        Assert.Contains(PadAction.Cross, PadMapper.ActiveActions(pressed, binds, 0.03));
+        Assert.DoesNotContain(PadAction.Cross, PadMapper.ActiveActions(pressed, binds, 0.09));
+        Assert.Contains(PadAction.Cross, PadMapper.ActiveActions(pressed, binds, 0.13));
+    }
+
+    [Fact]
+    public void Left_click_punches_and_fires_only_while_aiming()
+    {
+        var punch = PadMapper.ActiveActions(new Dictionary<string, double> { [InputKeys.LMB] = 0 }, Binds, 1);
+        Assert.Contains(PadAction.Square, punch);
+        Assert.DoesNotContain(PadAction.R2, punch);
+
+        var fire = PadMapper.ActiveActions(new Dictionary<string, double> { [InputKeys.LMB] = 0, [InputKeys.RMB] = 0 }, Binds, 1);
+        Assert.Contains(PadAction.R2, fire);
+        Assert.Contains(PadAction.L2, fire);
+        Assert.DoesNotContain(PadAction.Square, fire);
+    }
+
+    [Fact]
+    public void Gta6_default_on_foot_layout()
+    {
+        PadAction One(string k) => Assert.Single(PadMapper.ActiveActions(new Dictionary<string, double> { [k] = 0 }, Binds, 1));
+        Assert.Equal(PadAction.Cross, One("SPACE"));
+        Assert.Equal(PadAction.L3, One("LSHIFT"));
+        Assert.Equal(PadAction.Circle, One("LCTRL"));
+        Assert.Equal(PadAction.Triangle, One("F"));
+        Assert.Equal(PadAction.R1, One("Q"));
+        Assert.Equal(PadAction.L1, One("TAB"));
+        Assert.Equal(PadAction.Touchpad, One("M"));
     }
 
     [Fact]
@@ -69,7 +97,8 @@ public class MapperTests
         var acts = PadMapper.ActiveActions(new Dictionary<string, double> { ["W"] = 0 }, v, 1);
         Assert.Contains(PadAction.R2, acts);
         Assert.DoesNotContain(PadAction.LsUp, acts);
-        Assert.False(v.ContainsKey(InputKeys.LMB));
+        var space = PadMapper.ActiveActions(new Dictionary<string, double> { ["SPACE"] = 0 }, v, 1);
+        Assert.Contains(PadAction.Cross, space); // el freni
     }
 
     [Fact]

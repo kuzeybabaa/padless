@@ -57,5 +57,6 @@ public static class ActionLabels
     public static Dictionary<string, KeyInfo> Build(Profile p) =>
         p.Bindings.Where(b => b.Key.Length > 0).GroupBy(b => b.Key).ToDictionary(
             g => g.Key,
-            g => new KeyInfo(string.Join(" ", g.Select(b => Short(b.Action))), g.Any(b => b.TurboHz > 0)));
+            g => new KeyInfo(string.Join(g.Any(b => b.HoldKey.Length > 0) ? "/" : " ", g.Select(b => Short(b.Action))),
+                g.Any(b => b.TurboHz > 0)));
 }

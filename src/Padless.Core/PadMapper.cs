@@ -82,6 +82,8 @@ public static class PadMapper
             if (!binds.TryGetValue(input, out var list)) continue;
             foreach (var b in list)
             {
+                if (b.HoldKey.Length > 0 && pressed.ContainsKey(b.HoldKey) == b.WhenNotHeld)
+                    continue; // koşul tutmadı (ör. nişan alırken / almıyorken)
                 if (b.TurboHz > 0 && ((long)((now - t0) * b.TurboHz * 2) & 1) == 1)
                     continue; // turbo'nun "bırak" yarısı
                 acts.Add(b.Action);

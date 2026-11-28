@@ -116,6 +116,10 @@
         <TextBlock Text="CHIAKI-NG VE PS5" Style="{StaticResource Section}" />
         <Border Style="{StaticResource Card}" Padding="22,6" Margin="0,0,0,22">
             <StackPanel>
+                <ContentControl Style="{StaticResource Row}" Tag="chiaki-ng penceresini gizle" p:Ui.Hint="Bağlantı arka planda çalışır, pencere ekranda görünmez. Sorun yaşarsan kapat.">
+                    <ui:ToggleSwitch x:Name="HideChiakiSwitch" Click="Switch_Click" />
+                </ContentControl>
+                <Rectangle Style="{StaticResource Divider}" />
                 <ContentControl Style="{StaticResource Row}" Tag="chiaki.exe konumu" p:Ui.Hint="Boş bırakırsan otomatik bulunur.">
                     <StackPanel Orientation="Horizontal">
                         <ui:TextBox x:Name="ChiakiPathBox" Width="280" PlaceholderText="Otomatik" TextChanged="ChiakiPath_TextChanged" />

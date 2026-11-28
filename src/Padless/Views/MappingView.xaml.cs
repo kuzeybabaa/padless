@@ -20,7 +20,20 @@ public sealed class BindingRow(KeyBinding b, Action onChanged) : INotifyProperty
     public static IReadOnlyList<ActionItem> ActionItems { get; } =
         Enum.GetValues<PadAction>().Select(a => new ActionItem(a, PadActionInfo.Name(a))).ToList();
 
+    public static IReadOnlyList<string> Conditions { get; } = ["Her zaman", "Nişan alırken (sağ tık)", "Nişan almıyorken"];
+
     public KeyBinding B { get; } = b;
+
+    public int Condition
+    {
+        get => B.HoldKey.Length == 0 ? 0 : B.WhenNotHeld ? 2 : 1;
+        set
+        {
+            B.HoldKey = value == 0 ? "" : InputKeys.RMB;
+            B.WhenNotHeld = value == 2;
+            Changed();
+        }
+    }
     private double _lastHz = b.TurboHz > 0 ? b.TurboHz : 10;
 
     public PadAction Action
@@ -127,7 +140,8 @@ public partial class MappingView : UserControl
         {
             g.Key,
             Name = KeyLegend(g.Key),
-            Action = string.Join(", ", g.Select(b => PadActionInfo.Name(b.Action) + (b.TurboHz > 0 ? " (turbo)" : ""))),
+            Action = string.Join(", ", g.Select(b => PadActionInfo.Name(b.Action) + (b.TurboHz > 0 ? " (turbo)" : "")
+                + (b.HoldKey.Length == 0 ? "" : b.WhenNotHeld ? " · nişan yokken" : " · nişanda"))),
         }).OrderBy(x => x.Name).ToList();
         RefreshInspector();
     }

@@ -121,10 +121,11 @@ public partial class HomeView : UserControl
         {
             RpDot.State = rpOpen ? DotState.Ok : P.ChiakiState == StepState.Ok ? DotState.Idle : DotState.Idle;
             RpValue.Text = rpOpen ? "Bağlı" : "Hazır";
-            RpDetail.Text = rpOpen ? "chiaki-ng penceresi açık" : $"chiaki-ng · kayıtlı: {P.Ps5Nickname}";
+            RpDetail.Text = rpOpen ? "PS5'e bağlı · arka planda" : $"Oyna'ya basınca otomatik bağlanır";
         }
         ChiakiInstall.Visibility = P.ChiakiState == StepState.Missing ? Visibility.Visible : Visibility.Collapsed;
-        ChiakiOpen.Visibility = P.ChiakiState == StepState.Ok ? Visibility.Visible : Visibility.Collapsed;
+        ChiakiOpen.Visibility = P.ChiakiState == StepState.Ok && (!rpOpen || P.Ps5RegisteredState == StepState.Missing) ? Visibility.Visible : Visibility.Collapsed;
+        ChiakiReveal.Visibility = rpOpen && !on ? Visibility.Visible : Visibility.Collapsed;
         ChiakiOpen.Content = P.Ps5RegisteredState == StepState.Missing ? "PS5'i kaydet" : "chiaki-ng'yi aç";
 
         // ---- sürücü
@@ -255,6 +256,8 @@ public partial class HomeView : UserControl
             await P.RefreshAsync(false);
         }
     }
+
+    private void ChiakiReveal_Click(object sender, RoutedEventArgs e) => P.RevealChiaki();
 
     private void ChiakiOpen_Click(object sender, RoutedEventArgs e)
     {

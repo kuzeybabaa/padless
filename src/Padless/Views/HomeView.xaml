@@ -129,6 +129,8 @@
                     <StackPanel Orientation="Horizontal">
                         <Button x:Name="ChiakiInstall" Style="{StaticResource TileAction}" Content="Otomatik kur" Click="ChiakiInstall_Click" />
                         <Button x:Name="ChiakiOpen" Style="{StaticResource TileAction}" Content="chiaki-ng'yi aç" Click="ChiakiOpen_Click" />
+                        <Button x:Name="ChiakiReveal" Style="{StaticResource TileAction}" Content="Pencereyi göster" Click="ChiakiReveal_Click"
+                                ToolTip="Sorun giderme: gizli chiaki-ng penceresini ekrana getirir" />
                     </StackPanel>
                     <ProgressBar x:Name="ChiakiProgress" Height="3" Maximum="1" Margin="0,10,0,0" Visibility="Collapsed" />
                 </StackPanel>

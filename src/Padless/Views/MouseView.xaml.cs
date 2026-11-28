@@ -54,6 +54,7 @@ public partial class MouseView : UserControl
         Curve.Value = m.Curve;
         Dz.Value = m.AntiDeadzone;
         Smooth.Value = m.SmoothingMs;
+        Smooth.Minimum = 1;
         _loading = false;
         UpdateLabels();
 
@@ -74,6 +75,7 @@ public partial class MouseView : UserControl
         CurveVal.Text = $"{m.Curve:0.00}";
         DzVal.Text = $"{m.AntiDeadzone:0.00}";
         SmoothVal.Text = $"{m.SmoothingMs:0} ms";
+        MarkPreset();
         Chart.Settings = m;
         Chart.Refresh();
     }
@@ -101,6 +103,38 @@ public partial class MouseView : UserControl
         else if (sender == Smooth) m.SmoothingMs = Math.Round(Smooth.Value);
         S.Changed();
         UpdateLabels();
+    }
+
+    private static readonly Dictionary<string, (double Sens, double Curve, double Dz, double Smooth)> Presets = new()
+    {
+        ["precise"] = (0.42, 0.6, 0.22, 4),
+        ["balanced"] = (0.55, 0.75, 0.2, 4),
+        ["fast"] = (0.8, 0.9, 0.18, 3),
+    };
+
+    private void Preset_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: string key } || !Presets.TryGetValue(key, out var p)) return;
+        var m = M;
+        m.Sensitivity = p.Sens;
+        m.Curve = p.Curve;
+        m.AntiDeadzone = p.Dz;
+        m.SmoothingMs = p.Smooth;
+        m.YMultiplier = 1;
+        S.Changed();
+        Load();
+        Toasts.Show("Hazır ayar uygulandı", ((ContentControl)sender).Content?.ToString(), ToastKind.Success, 2000);
+    }
+
+    private void MarkPreset()
+    {
+        var m = M;
+        foreach (var (btn, key) in new[] { (PresetPrecise, "precise"), (PresetBalanced, "balanced"), (PresetFast, "fast") })
+        {
+            var p = Presets[key];
+            btn.IsChecked = Math.Abs(m.Sensitivity - p.Sens) < 0.005 && Math.Abs(m.Curve - p.Curve) < 0.005
+                            && Math.Abs(m.AntiDeadzone - p.Dz) < 0.005 && Math.Abs(m.YMultiplier - 1) < 0.005;
+        }
     }
 
     private void Link_Click(object sender, RoutedEventArgs e)

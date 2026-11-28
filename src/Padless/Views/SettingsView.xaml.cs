@@ -38,6 +38,7 @@ public partial class SettingsView : UserControl
         WalkText.Text = $"%{Set.WalkScale * 100:0}";
         AccelSwitch.IsChecked = Set.DisableMouseAcceleration;
         ChiakiPathBox.Text = Set.ChiakiPath;
+        HideChiakiSwitch.IsChecked = Set.HideChiaki;
         Ps5AddressBox.Text = Set.Ps5Address;
         KeywordsBox.Text = string.Join(", ", Set.RemotePlayWindowKeywords);
         StartupSwitch.IsChecked = Set.StartWithWindows;
@@ -113,6 +114,7 @@ public partial class SettingsView : UserControl
         Set.CheckUpdatesOnStart = UpdateSwitch.IsChecked == true;
         Set.ShowOverlay = OverlaySwitch.IsChecked == true;
         Set.RequireRemotePlay = RequireSwitch.IsChecked == true;
+        Set.HideChiaki = HideChiakiSwitch.IsChecked == true;
         bool startup = StartupSwitch.IsChecked == true;
         if (startup != Set.StartWithWindows)
         {
