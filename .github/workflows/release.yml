@@ -66,10 +66,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = "${{ github.ref_name }}"
-          $files = (Get-ChildItem dist/*.exe).FullName
+          $files = @((Get-ChildItem dist/*.exe).FullName)
           $notes = "release-notes/$tag.md"
           if (Test-Path $notes) {
-            gh release create $tag @files --title "Padless $tag" --notes-file $notes
+            gh release create $tag $files --title "Padless $tag" --notes-file $notes
           } else {
-            gh release create $tag @files --title "Padless $tag" --generate-notes
+            gh release create $tag $files --title "Padless $tag" --generate-notes
           }
