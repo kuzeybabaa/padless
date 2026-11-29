@@ -20,7 +20,7 @@ public sealed unsafe class InputEngine : IDisposable
         Dictionary<string, List<KeyBinding>> Binds, MouseSettings Mouse, string ToggleKey, string ProfileKey,
         string[] Keywords, int TickHz, double WalkScale, bool DisableAccel, bool AutoFocus,
         bool RequireRemotePlay, bool AutoVehicle, string VehicleKey, int OnFootIdx, int VehicleIdx,
-        string EmergencyKey);
+        string EmergencyKey, bool WatchOnPc);
 
     private readonly AppSettings _settings;
     private readonly ControllerOutput _output;
@@ -60,6 +60,8 @@ public sealed unsafe class InputEngine : IDisposable
     public event Action<string>? Notice;
     /// <summary>Açma isteği reddedildi (ör. Remote Play açık değil).</summary>
     public event Action<string>? ActivationRefused;
+    /// <summary>PC'de izlerken Alt+Tab ile çıkıldı (oyuna dönünce otomatik devam edilebilir).</summary>
+    public event Action? AltTabbed;
 
     public bool IsActive => _active;
     public bool IsCapturing => _capturing;
@@ -155,7 +157,7 @@ public sealed unsafe class InputEngine : IDisposable
         _snap = new Snapshot(PadMapper.IndexBindings(prof), prof.Mouse, s.ToggleKey, s.ProfileKey,
             s.RemotePlayWindowKeywords.ToArray(), s.TickHz, s.WalkScale, s.DisableMouseAcceleration,
             s.AutoFocusRemotePlay, s.RequireRemotePlay, s.AutoVehicle, s.VehicleToggleKey,
-            s.ProfileIndex(s.OnFootProfileName), s.ProfileIndex(s.VehicleProfileName), s.EmergencyKey);
+            s.ProfileIndex(s.OnFootProfileName), s.ProfileIndex(s.VehicleProfileName), s.EmergencyKey, s.WatchOnPc);
         if (_active)
         {
             if (s.DisableMouseAcceleration) _accel.Disable();
@@ -345,6 +347,23 @@ public sealed unsafe class InputEngine : IDisposable
                     {
                         Physical(name, down, false);
                         if (HandleCommon(name, down)) return 1;
+                        if (_active && down && name == "TAB" && _snap.WatchOnPc && _physical.ContainsKey("LALT"))
+                        {
+                            // PC'de izlerken Alt+Tab: kontrolü bırak ve Windows'un pencere değiştiricisini aç.
+                            // Alt tuşunun basılışı daha önce yutulduğu için Alt+Tab'ı kendimiz gönderiyoruz;
+                            // kullanıcı Alt'ı bırakınca (artık yutulmaz) geçiş tamamlanır.
+                            SetActive(false, quiet: true);
+                            _beeper.Off();
+                            ThreadPool.QueueUserWorkItem(_ =>
+                            {
+                                Native.keybd_event(Native.VK_MENU, 0, 0, 0);
+                                Native.keybd_event(Native.VK_TAB, 0, 0, 0);
+                                Native.keybd_event(Native.VK_TAB, 0, Native.KEYEVENTF_KEYUP, 0);
+                                ActiveChanged?.Invoke(false);
+                                AltTabbed?.Invoke();
+                            });
+                            return 1;
+                        }
                         if (_active)
                         {
                             SetInput(name, down);

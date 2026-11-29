@@ -61,7 +61,7 @@ public static class Chiaki
     /// <summary>Doğrudan PS5'e bağlanır; yayın bitince chiaki-ng kendiliğinden kapanır.
     /// chiaki-ng kontrolcüyü SDL ile okur; SDL'e "pencere arkadayken de girişi al" denir ki
     /// penceresi gizliyken de tuşlar PS5'e gitsin.</summary>
-    public static Process? StartStream(string exe, string nickname, string host)
+    public static Process? StartStream(string exe, string nickname, string host, bool fullscreen = false)
     {
         var psi = new ProcessStartInfo(exe)
         {
@@ -74,6 +74,7 @@ public static class Chiaki
         psi.ArgumentList.Add(nickname);
         psi.ArgumentList.Add(host);
         psi.ArgumentList.Add("--exit-app-on-stream-exit");
+        if (fullscreen) psi.ArgumentList.Add("--fullscreen");
         return Process.Start(psi);
     }
 

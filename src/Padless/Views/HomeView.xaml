@@ -62,6 +62,13 @@
                             <Button Style="{StaticResource Btn.Ghost}" Content="Tuşları düzenle" p:Ui.Icon="Keyboard24" Height="52"
                                     Margin="10,0,0,0" Click="EditKeys_Click" />
                         </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                            <TextBlock Text="GÖRÜNTÜ" Style="{StaticResource T.Overline}" VerticalAlignment="Center" Margin="0,0,12,6" />
+                            <RadioButton x:Name="ViewHdmi" GroupName="homeview" Style="{StaticResource Chip}" Content="Monitörde (HDMI)" Click="View_Click"
+                                         ToolTip="Görüntü PS5'ten monitöre HDMI ile gelir; chiaki-ng gizli çalışır." />
+                            <RadioButton x:Name="ViewPc" GroupName="homeview" Style="{StaticResource Chip}" Content="PC'de (chiaki-ng)" Click="View_Click"
+                                         ToolTip="Oyun bu bilgisayarda chiaki-ng penceresinde görünür. Alt+Tab ile çıkar, geri dönünce otomatik devam edersin." />
+                        </StackPanel>
                         <StackPanel x:Name="BusyRow" Orientation="Horizontal" Margin="2,14,0,0" Visibility="Collapsed">
                             <p:Spinner />
                             <TextBlock x:Name="BusyText" Style="{StaticResource T.Caption}" Margin="10,0,0,0" VerticalAlignment="Center" />

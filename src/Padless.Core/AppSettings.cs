@@ -104,8 +104,12 @@ public sealed class AppSettings
     public bool ShowOverlay { get; set; } = true;
     /// <summary>Bu tuşu 2 saniye basılı tutmak her zaman Padless'ı durdurur.</summary>
     public string EmergencyKey { get; set; } = "ESC";
-    /// <summary>chiaki-ng penceresi ekranın dışına alınır; her şey Padless'tan yönetilir.</summary>
+    /// <summary>Görüntü yeri. true: oyun monitörde PS5'ten (HDMI) izlenir, chiaki-ng gizlenir.
+    /// false: oyun PC'de chiaki-ng penceresinde izlenir; Alt+Tab ile çıkılır, geri dönünce devam edilir.</summary>
     public bool HideChiaki { get; set; } = true;
+    /// <summary>PC'de izlerken chiaki-ng tam ekran açılsın.</summary>
+    public bool ChiakiFullscreen { get; set; } = true;
+    public bool WatchOnPc => !HideChiaki;
     /// <summary>Boşsa chiaki-ng otomatik bulunur.</summary>
     public string ChiakiPath { get; set; } = "";
     /// <summary>Boşsa chiaki-ng ayarlarından / ağ taramasından bulunur.</summary>
@@ -250,6 +254,7 @@ public sealed class AppSettings
         EmergencyKey = o.EmergencyKey;
         ChiakiPath = o.ChiakiPath;
         HideChiaki = o.HideChiaki;
+        ChiakiFullscreen = o.ChiakiFullscreen;
         Ps5Address = o.Ps5Address;
     }
 

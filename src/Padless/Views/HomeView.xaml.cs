@@ -67,11 +67,15 @@ public partial class HomeView : UserControl
         HeroOverline.Text = on ? "OTURUM AÇIK" : busy ? "HAZIRLANIYOR" : "OTURUM";
         HeroTitle.Text = on ? "Oyundasın" : busy ? "Bağlanıyor…" : ready ? "Oyuna hazır" : "Kurulum gerekli";
         HeroText.Text = on
-            ? $"Klavye ve mouse PS5'e gidiyor. {set.ToggleKey} ile PC'ye dönersin; acil durumda {InputKeys.Display(set.EmergencyKey)} tuşunu 2 saniye basılı tut."
+            ? set.WatchOnPc
+                ? $"Klavye ve mouse PS5'e gidiyor. Alt+Tab ile PC'ye geç; oyuna dönünce otomatik devam eder."
+                : $"Klavye ve mouse PS5'e gidiyor. {set.ToggleKey} ile PC'ye dönersin; acil durumda {InputKeys.Display(set.EmergencyKey)} tuşunu 2 saniye basılı tut."
             : busy
                 ? "chiaki-ng açılıyor ve PS5'e bağlanılıyor. Geri sayım bitince klavye ve mouse PS5'e geçer."
                 : ready
-                    ? $"Oyna'ya bas: Padless PS5'e bağlanır, {set.CountdownSeconds} saniye geri sayar ve kontrolü devreder. Monitörünü bu sırada PS5 girişine al."
+                    ? set.WatchOnPc
+                        ? $"Oyna'ya bas: Padless PS5'e bağlanır, oyunu bu ekranda açar ve {set.CountdownSeconds} saniye sonra kontrolü devreder. Alt+Tab ile PC'ye geçebilirsin."
+                        : $"Oyna'ya bas: Padless PS5'e bağlanır, {set.CountdownSeconds} saniye geri sayar ve kontrolü devreder. Monitörünü bu sırada PS5 girişine al."
                     : "Aşağıdaki kartlarda eksik olan adımı tamamla; her biri tek tıkla çözülür.";
         PlayButton.Content = on || busy ? "Durdur" : "Oyna";
         Ui.SetIcon(PlayButton, on || busy ? SymbolRegular.Stop24 : SymbolRegular.Play24);
@@ -79,6 +83,11 @@ public partial class HomeView : UserControl
         CancelButton.Visibility = Visibility.Collapsed;
         BusyRow.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         BusyText.Text = P.Busy;
+
+        _updating = true;
+        ViewHdmi.IsChecked = set.HideChiaki;
+        ViewPc.IsChecked = !set.HideChiaki;
+        _updating = false;
 
         HeroCover.Preset = prof.Cover;
         HeroGame.Text = prof.Game.ToUpperInvariant();
@@ -194,6 +203,22 @@ public partial class HomeView : UserControl
     }
 
     private void Play_Click(object sender, RoutedEventArgs e) => S.Toggle();
+
+    private void View_Click(object sender, RoutedEventArgs e)
+    {
+        if (_updating) return;
+        S.Settings.HideChiaki = ViewHdmi.IsChecked == true;
+        S.NotifyProfilesChanged();
+        // bağlıyken değiştirilirse pencereyi hemen gizle/göster
+        var (h, _) = RemotePlayWindow.Find(S.Settings.RemotePlayWindowKeywords);
+        if (h != 0)
+        {
+            if (S.Settings.HideChiaki) RemotePlayWindow.MoveOffscreen(h);
+            else if (RemotePlayWindow.IsOffscreen(h)) RemotePlayWindow.Reveal(h);
+        }
+        Toasts.Show(S.Settings.HideChiaki ? "Görüntü: monitörde (HDMI)" : "Görüntü: PC'de (chiaki-ng)",
+            S.Settings.HideChiaki ? "chiaki-ng arka planda gizli çalışır." : "Alt+Tab ile PC'ye geç, oyuna dönünce otomatik devam.", ToastKind.Success, 2600);
+    }
     private void Cancel_Click(object sender, RoutedEventArgs e) => P.CancelPlay();
     private async void Refresh_Click(object sender, RoutedEventArgs e)
     {

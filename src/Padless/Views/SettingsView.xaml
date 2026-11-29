@@ -116,8 +116,15 @@
         <TextBlock Text="CHIAKI-NG VE PS5" Style="{StaticResource Section}" />
         <Border Style="{StaticResource Card}" Padding="22,6" Margin="0,0,0,22">
             <StackPanel>
-                <ContentControl Style="{StaticResource Row}" Tag="chiaki-ng penceresini gizle" p:Ui.Hint="Bağlantı arka planda çalışır, pencere ekranda görünmez. Sorun yaşarsan kapat.">
-                    <ui:ToggleSwitch x:Name="HideChiakiSwitch" Click="Switch_Click" />
+                <ContentControl Style="{StaticResource Row}" Tag="Oyunu nerede izliyorsun?" p:Ui.Hint="Monitörde: görüntü PS5'ten HDMI ile gelir (kayıpsız), chiaki-ng gizlenir. PC'de: oyun chiaki-ng penceresinde görünür; Alt+Tab ile çıkar, geri dönünce otomatik devam edersin.">
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton x:Name="ViewHdmi" GroupName="view" Style="{StaticResource Chip}" Content="Monitörde (HDMI)" Click="View_Click" />
+                        <RadioButton x:Name="ViewPc" GroupName="view" Style="{StaticResource Chip}" Content="PC'de (chiaki-ng)" Click="View_Click" />
+                    </StackPanel>
+                </ContentControl>
+                <Rectangle Style="{StaticResource Divider}" />
+                <ContentControl Style="{StaticResource Row}" Tag="PC'de izlerken tam ekran" p:Ui.Hint="chiaki-ng tam ekran açılır. Görüntü kalitesi için chiaki-ng ayarlarında 1080p / 60 FPS seç.">
+                    <ui:ToggleSwitch x:Name="FullscreenSwitch" Click="Switch_Click" />
                 </ContentControl>
                 <Rectangle Style="{StaticResource Divider}" />
                 <ContentControl Style="{StaticResource Row}" Tag="chiaki.exe konumu" p:Ui.Hint="Boş bırakırsan otomatik bulunur.">

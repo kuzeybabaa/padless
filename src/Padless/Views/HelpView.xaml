@@ -97,6 +97,8 @@
                             <TextBlock Text="Oyunda" Style="{StaticResource T.H3}" />
                             <TextBlock Style="{StaticResource T.Body}" Margin="0,4,0,0"
                                        Text="Araca binince (F) araç profiline, inince yaya profiline kendiliğinden geçilir. PC'ye dönmek için F8; acil durumda Esc tuşunu 2 saniye basılı tut. Padless açıkken imlecin yerinde kilitlenmesi normaldir." />
+                            <TextBlock Style="{StaticResource T.Body}" Margin="0,8,0,0"
+                                       Text="Oyunu PC'de izlemek istersen Genel Bakış'ta Görüntü: PC'de seç. O zaman Alt+Tab ile PC'ye geçersin; chiaki-ng penceresine dönünce Padless kendiliğinden devam eder." />
                         </StackPanel>
                     </Grid>
                 </StackPanel>

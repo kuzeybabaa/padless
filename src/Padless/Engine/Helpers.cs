@@ -138,6 +138,20 @@ public static class RemotePlayWindow
         SetWindowPos(hwnd, 0, left - 6000, 40, 640, 360, SWP_NOZORDER | SWP_NOACTIVATE);
     }
 
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct RECT { public int Left, Top, Right, Bottom; }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool GetWindowRect(nint hwnd, out RECT r);
+
+    /// <summary>Pencere ekranların dışında mı (Padless tarafından gizlenmiş mi)?</summary>
+    public static bool IsOffscreen(nint hwnd)
+    {
+        if (hwnd == 0 || !GetWindowRect(hwnd, out var r)) return false;
+        int left = Native.GetSystemMetrics(76); // SM_XVIRTUALSCREEN
+        return r.Right < left;
+    }
+
     /// <summary>Gizlenmiş pencereyi ana ekranın ortasına geri getirir.</summary>
     public static void Reveal(nint hwnd)
     {

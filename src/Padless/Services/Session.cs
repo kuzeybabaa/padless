@@ -49,6 +49,7 @@ public sealed class Session : INotifyPropertyChanged
         _watchdog.Start();
         s.Engine.ActiveChanged += on => Ui(() => OnActiveChanged(on));
         s.Engine.ProfileCycled += _ => Ui(OnProfileChanged);
+        s.Engine.AltTabbed += () => Ui(() => _wasForeground = false);
         s.Engine.ActivationRefused += msg => Ui(() =>
             Overlay()?.ShowMessage("Başlatılmadı", msg, OverlayWindow.Red, 5000));
     }
@@ -206,7 +207,7 @@ public sealed class Session : INotifyPropertyChanged
                 // 4) PS5'e bağlan (chiaki-ng gizli)
                 SetBusy($"PS5'e bağlanılıyor ({Ps5Host})…");
                 Overlay()?.ShowMessage("PS5'e bağlanılıyor…", $"{Ps5Nickname} · {Ps5Host}", OverlayWindow.Amber);
-                _chiaki = Chiaki.StartStream(ChiakiExe, Ps5Nickname, Ps5Host);
+                _chiaki = Chiaki.StartStream(ChiakiExe, Ps5Nickname, Ps5Host, _s.Settings.WatchOnPc && _s.Settings.ChiakiFullscreen);
                 var until = DateTime.Now.AddSeconds(30);
                 nint win = 0;
                 while ((win = RemotePlayWindow.Find(keywords).Hwnd) == 0)
@@ -236,6 +237,10 @@ public sealed class Session : INotifyPropertyChanged
             {
                 RemotePlayWindow.MoveOffscreen(RemotePlayWindow.Find(keywords).Hwnd);
             }
+            else if (RemotePlayWindow.IsOffscreen(RemotePlayWindow.Find(keywords).Hwnd))
+            {
+                RemotePlayWindow.Reveal(RemotePlayWindow.Find(keywords).Hwnd); // önceden gizlenmişse geri getir
+            }
 
             // 5) geri sayım
             int n = Math.Clamp(_s.Settings.CountdownSeconds, 0, 10);
@@ -259,6 +264,8 @@ public sealed class Session : INotifyPropertyChanged
             RemotePlayWindow.Focus(hwnd);
             await Task.Delay(80, ct);
             if (!_s.Engine.IsActive) _s.Engine.SetActive(true);
+            _armed = true;
+            _wasForeground = true;
         }
         catch (OperationCanceledException)
         {
@@ -280,6 +287,7 @@ public sealed class Session : INotifyPropertyChanged
     /// <summary>Oturumu bitirir: klavye/mouse PC'ye döner ve PS5 bağlantısı (chiaki-ng) kapanır.</summary>
     public void Stop()
     {
+        _armed = false;
         CancelPlay();
         _s.Engine.SetActive(false);
         if (RemotePlayWindow.Find(_s.Settings.RemotePlayWindowKeywords).Hwnd != 0)
@@ -313,10 +321,30 @@ public sealed class Session : INotifyPropertyChanged
     }
 
     // ------------------------------------------------------------------ bekçi ve şerit
+    private bool _armed, _wasForeground;
+
     private void Watch()
     {
-        if (!_s.Engine.IsActive) return;
         var keywords = _s.Settings.RemotePlayWindowKeywords;
+        if (!_s.Engine.IsActive)
+        {
+            // PC'de izlerken: Alt+Tab ile çıkıp chiaki-ng'ye geri dönünce kendiliğinden devam et.
+            if (!_armed || !_s.Settings.WatchOnPc || IsBusy) return;
+            bool fg = RemotePlayWindow.IsForeground(keywords, out _);
+            if (RemotePlayWindow.Find(keywords).Hwnd == 0)
+            {
+                _armed = false;
+                return;
+            }
+            if (fg && !_wasForeground)
+            {
+                _s.Engine.SetActive(true);
+                Overlay()?.ShowMessage("Oyuna dönüldü", "Klavye ve mouse yeniden PS5'te.", OverlayWindow.Green, 1800);
+            }
+            _wasForeground = fg;
+            return;
+        }
+        _wasForeground = true;
         var (hwnd, _) = RemotePlayWindow.Find(keywords);
         if (hwnd == 0)
         {
@@ -356,8 +384,10 @@ public sealed class Session : INotifyPropertyChanged
         var p = set.CurrentProfile.Name;
         bool vehicle = string.Equals(p, set.VehicleProfileName, StringComparison.OrdinalIgnoreCase);
         Overlay()?.ShowMessage($"Padless açık · {p}",
-            $"{set.ToggleKey} PC'ye döner  ·  {InputKeys.Display(set.EmergencyKey)} tuşunu 2 sn basılı tut: acil çıkış",
-            OverlayWindow.Green);
+            set.WatchOnPc
+                ? $"Alt+Tab ile PC'ye geç, oyuna dönünce otomatik devam  ·  {set.ToggleKey} kapat/aç"
+                : $"{set.ToggleKey} PC'ye döner  ·  {InputKeys.Display(set.EmergencyKey)} tuşunu 2 sn basılı tut: acil çıkış",
+            OverlayWindow.Green, set.WatchOnPc ? 2600 : 0); // PC'de izlerken oyunun üstünde kalmasın
     }
 
     public void CloseOverlay() => _overlay?.Close();

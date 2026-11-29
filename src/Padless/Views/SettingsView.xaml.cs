@@ -38,7 +38,10 @@ public partial class SettingsView : UserControl
         WalkText.Text = $"%{Set.WalkScale * 100:0}";
         AccelSwitch.IsChecked = Set.DisableMouseAcceleration;
         ChiakiPathBox.Text = Set.ChiakiPath;
-        HideChiakiSwitch.IsChecked = Set.HideChiaki;
+        ViewHdmi.IsChecked = Set.HideChiaki;
+        ViewPc.IsChecked = !Set.HideChiaki;
+        FullscreenSwitch.IsChecked = Set.ChiakiFullscreen;
+        FullscreenSwitch.IsEnabled = !Set.HideChiaki;
         Ps5AddressBox.Text = Set.Ps5Address;
         KeywordsBox.Text = string.Join(", ", Set.RemotePlayWindowKeywords);
         StartupSwitch.IsChecked = Set.StartWithWindows;
@@ -82,6 +85,16 @@ public partial class SettingsView : UserControl
     }
 
     // ------------------------------------------------------------------ değerler
+    private void View_Click(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        Set.HideChiaki = ViewHdmi.IsChecked == true;
+        FullscreenSwitch.IsEnabled = !Set.HideChiaki;
+        S.NotifyProfilesChanged();
+        Toasts.Show(Set.HideChiaki ? "Görüntü: monitörde (HDMI)" : "Görüntü: PC'de (chiaki-ng)",
+            Set.HideChiaki ? "chiaki-ng arka planda gizli çalışır." : "Alt+Tab ile PC'ye geç, oyuna dönünce otomatik devam.", ToastKind.Success, 2600);
+    }
+
     private void Countdown_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (_loading) return;
@@ -114,7 +127,7 @@ public partial class SettingsView : UserControl
         Set.CheckUpdatesOnStart = UpdateSwitch.IsChecked == true;
         Set.ShowOverlay = OverlaySwitch.IsChecked == true;
         Set.RequireRemotePlay = RequireSwitch.IsChecked == true;
-        Set.HideChiaki = HideChiakiSwitch.IsChecked == true;
+        Set.ChiakiFullscreen = FullscreenSwitch.IsChecked == true;
         bool startup = StartupSwitch.IsChecked == true;
         if (startup != Set.StartWithWindows)
         {

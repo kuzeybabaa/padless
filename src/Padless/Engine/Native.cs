@@ -15,7 +15,7 @@ internal static partial class Native
     public const uint SPI_GETMOUSE = 0x0003, SPI_SETMOUSE = 0x0004;
     public const int SM_CXSCREEN = 0, SM_CYSCREEN = 1;
     public const int SW_RESTORE = 9;
-    public const byte VK_MENU = 0x12;
+    public const byte VK_MENU = 0x12, VK_TAB = 0x09;
     public const uint KEYEVENTF_KEYUP = 0x0002;
 
     [StructLayout(LayoutKind.Sequential)]
